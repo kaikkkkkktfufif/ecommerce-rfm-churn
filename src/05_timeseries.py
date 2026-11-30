@@ -2,8 +2,7 @@
 
 输入：data/cleaned/uci_clean.csv、data/cleaned/olist_orders_clean.csv
 1. UCI 按天汇总销售额（没营业的日子记 0，主要是周六和圣诞假期）
-   异常值：去掉 2 笔“当天下单、当天整单取消”的超大订单（客户 16446 的 80,995 件，2011-12-09；
-   客户 12346 的 74,215 件，2011-01-18）。清洗时去掉了取消行，但原订单还在，不去掉会造成假的销量尖峰。
+   （被整行取消的原订单已在 01_clean.py 里去掉，例如客户 16446 当天下单又取消的 80,995 件，不会再造成假尖峰）
 2. 季节分解（statsmodels seasonal_decompose，周期 7 天，加法模型）：趋势 + 季节 + 残差
 3. 节日效应：和“事件前 365 天的营业日日均”比，高出百分之几
    - 英国黑五（2010-11-26、2011-11-25）当天、黑五到网络星期一（周五–周一）
@@ -40,7 +39,6 @@ TABLE_DIR = BASE_DIR / "outputs" / "tables"
 
 BLACK_FRIDAY = ["2010-11-26", "2011-11-25"]
 BLACK_FRIDAY_BR = ["2017-11-24"]
-CANCELLED_GIANT = [(16446, 80995), (12346, 74215)]  # (客户, 数量)：当天下单当天取消的超大订单
 ALERT_MULTIPLIER = 1.5
 HORIZON = 30
 SEASON = 7
@@ -115,12 +113,6 @@ def main() -> None:
     # ---------- 1. 日销售额 ----------
     df = pd.read_csv(CLEANED_DIR / "uci_clean.csv", usecols=["InvoiceDate", "Customer ID", "Quantity", "Sales"],
                      parse_dates=["InvoiceDate"])
-    drop = np.zeros(len(df), dtype=bool)
-    for cid, qty in CANCELLED_GIANT:
-        hit = (df["Customer ID"] == cid) & (df["Quantity"] == qty)
-        print(f"去掉已取消超大订单：客户 {cid}，数量 {qty}，金额 £{df.loc[hit, 'Sales'].sum():,.2f}")
-        drop |= hit
-    df = df[~drop]
     s = df.groupby(df["InvoiceDate"].dt.normalize())["Sales"].sum()
     uci = s.reindex(pd.date_range(s.index.min(), s.index.max(), freq="D"), fill_value=0.0)
     uci.index.name = "日期"

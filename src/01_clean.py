@@ -11,6 +11,7 @@
 - 去掉 Customer ID 为空的行
 - Quantity <= 0 的行：先按客户统计退货次数，再去掉
 - Price <= 0 的去掉；去重
+- 被整行取消的原订单去掉（同客户、同商品、同单价、数量相反，取消在下单之后，一对一抵消）
 输出：data/cleaned/uci_clean.csv（交易明细）
       data/cleaned/uci_returns.csv（退货/取消明细，Day 4 算退货率用）
 
@@ -27,6 +28,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -70,6 +72,22 @@ def get_uci_xlsx() -> None:
     print(f"已解压：{UCI_XLSX.name}")
 
 
+def remove_cancelled(df: pd.DataFrame, returns: pd.DataFrame) -> tuple[pd.DataFrame, int, float]:
+    """一条取消行抵消一条原订单行，返回（去掉后的明细, 去掉行数, 去掉金额）。"""
+    keys = ["Customer ID", "StockCode", "Price", "Qty"]
+    buy = df.assign(Qty=df["Quantity"], row_id=np.arange(len(df)))[keys + ["InvoiceDate", "row_id"]]
+    can = returns[returns["Quantity"] < 0].assign(Qty=-returns["Quantity"])[keys + ["InvoiceDate"]]
+    buy = buy.sort_values("InvoiceDate")
+    can = can.sort_values("InvoiceDate")
+    # 每条取消行找它之前最近的一条同款原订单
+    m = pd.merge_asof(can, buy, on="InvoiceDate", by=keys, direction="backward")
+    hit = m["row_id"].dropna().astype(int).drop_duplicates()  # 一条原订单只被抵消一次
+    mask = np.zeros(len(df), dtype=bool)
+    mask[hit.values] = True
+    removed = df[mask]
+    return df[~mask], len(removed), float((removed["Quantity"] * removed["Price"]).sum())
+
+
 def clean_uci() -> dict:
     """清洗 UCI，返回统计信息（写数据说明用）。"""
     print("读取 UCI 两个 sheet（文件大，要 1-3 分钟）……")
@@ -98,6 +116,13 @@ def clean_uci() -> dict:
     before = len(df)
     df = df.drop_duplicates()
     stats["dup_rows"] = before - len(df)
+
+    # 5. 去掉“被整行取消”的原订单（2026-11-29 补充规则）
+    #    只删取消行不够：原订单还在，会多算销量（例：客户 16446 下单 80,995 件当天取消）。
+    #    匹配条件：同一客户、同一商品、同一单价、数量正好相反，且取消发生在下单之后；
+    #    一条取消行只抵消一条原订单（取消前最近的那条）。部分退货（数量对不上）不删，只计入退货率。
+    df, n_cancel, s_cancel = remove_cancelled(df, returns)
+    stats["cancelled_rows"], stats["cancelled_sales"] = n_cancel, s_cancel
 
     df["Sales"] = df["Quantity"] * df["Price"]  # 每行销售额
     df = df.sort_values("InvoiceDate")
@@ -182,6 +207,7 @@ def write_doc(u: dict, o: dict) -> None:
         f"- 退货/取消行（Quantity ≤ 0）：{u['return_rows']:,} 行，涉及 {u['return_customers']:,} 个客户，"
         "另存为 `uci_returns.csv`",
         f"- 去掉 Price ≤ 0：{u['price_le0_rows']:,} 行；去掉重复行：{u['dup_rows']:,} 行",
+        f"- 去掉被整行取消的原订单：{u['cancelled_rows']:,} 行，金额 £{u['cancelled_sales']:,.0f}（同客户、同商品、同单价、数量相反，一对一抵消）",
         f"- **清洗后：{u['clean_rows']:,} 行，{u['customers']:,} 个客户，{u['invoices']:,} 个订单**",
         f"- 时间范围：{d(u['date_min'])} 至 {d(u['date_max'])}",
         f"- 国家数：{u['n_countries']}；总销售额：£{u['total_sales']:,.0f}",
