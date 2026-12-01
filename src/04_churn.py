@@ -155,6 +155,7 @@ def main() -> None:
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     TABLE_DIR.mkdir(parents=True, exist_ok=True)
     pd.set_option("display.width", 200)
+    pd.set_option("display.unicode.east_asian_width", True)  # 中文按两格宽对齐，终端表格更整齐
     pd.set_option("display.max_columns", 20)
 
     data = build_dataset()
