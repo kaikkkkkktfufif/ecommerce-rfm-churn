@@ -186,7 +186,7 @@ def main() -> None:
     print("\nOlist 各用户群画像（金额单位：雷亚尔）：")
     print(profile.round(1).to_string())
     print(f"全体中位数：R={rfm['R'].median():.0f}  F={rfm['F'].median():.0f}  M={rfm['M'].median():.1f}")
-    profile.round(2).to_csv(TABLE_DIR / "03_Olist客群画像.csv", encoding="utf-8-sig")
+    profile.round(4).to_csv(TABLE_DIR / "03_Olist客群画像.csv", encoding="utf-8-sig")
     radar(profile)
 
     # ---------- 3. 巴西四州对比 ----------
@@ -203,8 +203,8 @@ def main() -> None:
     print(st_stat.round(1).to_string())
     print("\n四州客群占比（%）：")
     print(st_share.round(1).to_string())
-    st_stat.round(2).to_csv(TABLE_DIR / "03_巴西四州对比.csv", encoding="utf-8-sig")
-    st_share.round(2).to_csv(TABLE_DIR / "03_巴西四州客群占比.csv", encoding="utf-8-sig")
+    st_stat.round(4).to_csv(TABLE_DIR / "03_巴西四州对比.csv", encoding="utf-8-sig")
+    st_share.round(4).to_csv(TABLE_DIR / "03_巴西四州客群占比.csv", encoding="utf-8-sig")
 
     fig, ax = plt.subplots(figsize=(9, 4.5))
     left = np.zeros(len(st_share))
@@ -235,7 +235,7 @@ def main() -> None:
     comp = pd.DataFrame([m_uci, m_bra]).set_index("平台").T
     print("\n跨平台用户画像对比（客单价单位：英国=英镑，巴西=雷亚尔）：")
     print(comp.round(2).to_string())
-    comp.round(3).to_csv(TABLE_DIR / "03_跨平台对比.csv", encoding="utf-8-sig")
+    comp.round(4).to_csv(TABLE_DIR / "03_跨平台对比.csv", encoding="utf-8-sig")
 
     # 订单数分布：1 / 2 / 3-4 / 5-9 / 10+
     bins, labels = [0, 1, 2, 4, 9, np.inf], ["1 次", "2 次", "3–4 次", "5–9 次", "10 次以上"]
@@ -246,7 +246,7 @@ def main() -> None:
     })
     print("\n购买次数分布（% 用户）：")
     print(dist.round(1).to_string())
-    dist.round(2).to_csv(TABLE_DIR / "03_跨平台购买次数分布.csv", encoding="utf-8-sig")
+    dist.round(4).to_csv(TABLE_DIR / "03_跨平台购买次数分布.csv", encoding="utf-8-sig")
 
     fig, axes = plt.subplots(1, 3, figsize=(16, 4.8))
     # 图 a：购买次数分布

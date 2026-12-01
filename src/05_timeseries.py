@@ -149,7 +149,7 @@ def main() -> None:
     eff = holiday_effects(uci, bra)
     print("\n节日效应（和事件前 365 天营业日日均比）：")
     print(eff.round(1).to_string(index=False))
-    eff.round(2).to_csv(TABLE_DIR / "05_节日效应.csv", index=False, encoding="utf-8-sig")
+    eff.round(4).to_csv(TABLE_DIR / "05_节日效应.csv", index=False, encoding="utf-8-sig")
 
     monthly = uci.resample("MS").sum()
     fig, axes = plt.subplots(1, 2, figsize=(15, 4.8), gridspec_kw={"width_ratios": [1.6, 1]})
@@ -200,7 +200,7 @@ def main() -> None:
     ])
     print(f"\n预测对比（测试集 {test.index.min():%Y-%m-%d} 至 {test.index.max():%Y-%m-%d}，MAPE 只算有销售的日子）：")
     print(res.round(1).to_string(index=False))
-    res.round(3).to_csv(TABLE_DIR / "05_预测模型对比.csv", index=False, encoding="utf-8-sig")
+    res.round(4).to_csv(TABLE_DIR / "05_预测模型对比.csv", index=False, encoding="utf-8-sig")
 
     # ---------- 5. 未来 30 天 + 预警 ----------
     hw_full = fit_hw(uci)
@@ -269,7 +269,7 @@ def main() -> None:
     print(f"实际涨幅最大 {bt['实际比过去30天高%'].max():.0f}%（起点 {bt.loc[bt['实际比过去30天高%'].idxmax(), '起点']}）")
     print(bt[bt["预测预警"] | bt["同比预警"] | bt["实际达到1.5倍"]].round(0).to_string(index=False))
     summary.to_csv(TABLE_DIR / "05_预警回测汇总.csv", index=False, encoding="utf-8-sig")
-    bt.round(1).to_csv(TABLE_DIR / "05_预警规则回测.csv", index=False, encoding="utf-8-sig")
+    bt.round(4).to_csv(TABLE_DIR / "05_预警规则回测.csv", index=False, encoding="utf-8-sig")
     print(f"\n图已保存到 {FIG_DIR}")
 
 

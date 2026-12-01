@@ -167,7 +167,7 @@ def main() -> None:
     med = data.groupby("流失")[ALL_COLS].median().T.rename(columns={0: "留存", 1: "流失"})
     med.columns.name = None
     print(med.round(2).to_string())
-    med.round(3).to_csv(TABLE_DIR / "04_流失vs留存特征中位数.csv", encoding="utf-8-sig")
+    med.round(4).to_csv(TABLE_DIR / "04_流失vs留存特征中位数.csv", encoding="utf-8-sig")
 
     X_tr, X_te, y_tr, y_te = train_test_split(data, y, test_size=0.2, stratify=y, random_state=SEED)
     print(f"\n训练集 {len(X_tr):,}，测试集 {len(X_te):,}")

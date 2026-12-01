@@ -226,7 +226,7 @@ def main() -> None:
     print(profile.round(1).to_string())
     print(f"全体均值：R={rfm['R'].mean():.1f}  F={rfm['F'].mean():.1f}  M={rfm['M'].mean():.1f}")
     print(f"全体中位数：R={rfm['R'].median():.1f}  F={rfm['F'].median():.1f}  M={rfm['M'].median():.1f}")
-    profile.round(2).to_csv(TABLE_DIR / "02_UCI客群画像.csv", encoding="utf-8-sig")
+    profile.round(4).to_csv(TABLE_DIR / "02_UCI客群画像.csv", encoding="utf-8-sig")
     radar(profile)
 
     # 4. 四国对比
@@ -235,8 +235,8 @@ def main() -> None:
     print(stat.round(1).to_string())
     print("\n四国客群占比（%）：")
     print(share.round(1).to_string())
-    stat.round(2).to_csv(TABLE_DIR / "02_四国RFM对比.csv", encoding="utf-8-sig")
-    share.round(2).to_csv(TABLE_DIR / "02_四国客群占比.csv", encoding="utf-8-sig")
+    stat.round(4).to_csv(TABLE_DIR / "02_四国RFM对比.csv", encoding="utf-8-sig")
+    share.round(4).to_csv(TABLE_DIR / "02_四国客群占比.csv", encoding="utf-8-sig")
 
     # 5. 存客户级结果，Day 3 用
     rfm.drop(columns="群号").to_csv(CLEANED_DIR / "uci_rfm.csv", encoding="utf-8-sig")

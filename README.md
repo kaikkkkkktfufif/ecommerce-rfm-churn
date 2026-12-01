@@ -43,6 +43,7 @@ python src/02b_baseline_compare.py   # 基线对比，要先跑 02
 python src/03_olist.py
 python src/04_churn.py
 python src/05_timeseries.py
+python src/check_report.py          # 核对报告里的数字和代码输出是否一致
 ```
 
 ## 进度记录
@@ -55,7 +56,7 @@ python src/05_timeseries.py
 | Day 4：11 月 28 日（周六） | 特征工程 + 流失预测模型 | 游泓柯 | ✅ 完成 |
 | Day 5：11 月 29 日（周日） | 时间序列：分解、节日效应、预测 | 游泓柯 | ✅ 完成 |
 | Day 6：11 月 30 日（周一） | 整合 + 写报告 | 两人 | ✅ 完成 |
-| Day 7：12 月 1 日（周二） | 检查 + 定稿 | 两人 | ⬜ 未开始 |
+| Day 7：12 月 1 日（周二） | 检查 + 定稿 | 两人 | ✅ 完成 |
 | 缓冲：12 月 2 日（周三） | 补漏 + 提交 | 两人 | ⬜ 未开始 |
 
 ## 分工
