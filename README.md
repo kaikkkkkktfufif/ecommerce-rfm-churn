@@ -29,6 +29,7 @@ outputs/figures/   所有图
 report/            期末报告（期末报告.docx，由 build_report.js 生成：npm install docx@9 后 node report/build_report.js）
 docs/              一周冲刺计划、数据说明、参考项目
 baseline/          基线项目原版 notebook（别人写的，Apache-2.0，未修改）
+video/             项目演示视频（项目演示.mp4，约 3.5 分钟，中文配音 + 字幕；由 make_video.py 生成）
 ```
 
 ## 运行方法
