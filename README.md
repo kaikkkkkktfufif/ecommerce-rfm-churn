@@ -26,7 +26,7 @@ data/raw/          原始下载文件（不进仓库）
 data/cleaned/      清洗后的 CSV（不进仓库）
 src/               代码，按编号顺序运行
 outputs/figures/   所有图
-report/            报告
+report/            期末报告（期末报告.docx，由 build_report.js 生成：npm install docx@9 后 node report/build_report.js）
 docs/              一周冲刺计划、数据说明、参考项目
 baseline/          基线项目原版 notebook（别人写的，Apache-2.0，未修改）
 ```
@@ -54,7 +54,7 @@ python src/05_timeseries.py
 | Day 3：11 月 27 日（周五） | Olist 同样流程，跨平台对比 | 罗祺骞 | ✅ 完成 |
 | Day 4：11 月 28 日（周六） | 特征工程 + 流失预测模型 | 游泓柯 | ✅ 完成 |
 | Day 5：11 月 29 日（周日） | 时间序列：分解、节日效应、预测 | 游泓柯 | ✅ 完成 |
-| Day 6：11 月 30 日（周一） | 整合 + 写报告 | 两人 | ⬜ 未开始 |
+| Day 6：11 月 30 日（周一） | 整合 + 写报告 | 两人 | ✅ 完成 |
 | Day 7：12 月 1 日（周二） | 检查 + 定稿 | 两人 | ⬜ 未开始 |
 | 缓冲：12 月 2 日（周三） | 补漏 + 提交 | 两人 | ⬜ 未开始 |
 
