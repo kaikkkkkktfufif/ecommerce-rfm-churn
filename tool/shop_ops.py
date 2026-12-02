@@ -296,6 +296,11 @@ def main() -> None:
     except json.JSONDecodeError as e:
         sys.exit(f"配置有误：配置文件格式不对（第 {e.lineno} 行第 {e.colno} 列附近）。"
                  "常见原因：少了逗号或引号、用了中文引号、Windows 路径里的反斜杠要写成 / 或 \\\\")
+    run(cfg)
+
+
+def run(cfg: dict) -> Path:
+    """按配置生成运营报表，返回 Excel 路径（命令行和双击版界面都调用它）。"""
     cur = cfg.get("currency", "")
     horizon = int(cfg.get("churn_days", 90))
     out = Path(cfg.get("output", "tool/output/运营报表.xlsx"))
@@ -310,6 +315,9 @@ def main() -> None:
           f"{orders['day'].min():%Y-%m-%d} 至 {today:%Y-%m-%d}；退货/负金额 {len(returns):,} 行")
 
     print("2/5 客户分群……")
+    span = (today - orders["day"].min()).days
+    if horizon > span / 3:
+        print(f"    注意：数据只有 {span} 天，“{horizon} 天不买算流失”偏长，建议改成 {max(14, span // 4)} 天左右")
     rfm, prof, k = segment(orders, today, horizon)
     print(f"    分成 {k} 群：" + "、".join(f"{n} {r['占比%']:.1f}%" for n, r in prof.iterrows()))
 
@@ -365,6 +373,7 @@ def main() -> None:
         print(f"    客群画像（{name}，各客群占比 %）：\n" + tab.drop(columns="人数").to_string())
     write_excel(out, sheets)
     print(f"完成：{out}")
+    return out
 
 
 if __name__ == "__main__":
