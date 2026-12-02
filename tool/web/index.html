@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>电商运营助手</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2215%22 fill=%22%230F3D3E%22/%3E%3Cpath d=%22M9 20l5-6 4 4 5-8%22 stroke=%22%23F28C28%22 stroke-width=%223%22 fill=%22none%22/%3E%3C/svg%3E">
+<script src="/static/chart.umd.min.js"></script>
+<style>
+:root{
+  --ink:#1F2A2A; --muted:#6B7B7B; --line:#E3EAEA; --bg:#F4F7F7; --card:#FFFFFF;
+  --teal:#0F3D3E; --teal2:#3E7C7B; --orange:#F28C28; --red:#C0392B; --green:#2E7D32; --sage:#8AA6A3;
+  --r:14px; --shadow:0 1px 2px rgba(15,61,62,.06),0 4px 16px rgba(15,61,62,.06);
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:15px}
+header{background:var(--teal);color:#fff;padding:14px 28px;display:flex;align-items:center;gap:14px}
+header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.5px}
+header .sub{opacity:.75;font-size:13px}
+header .spacer{flex:1}
+.steps{display:flex;gap:8px;font-size:13px}
+.steps span{padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.12);opacity:.65}
+.steps span.on{background:var(--orange);opacity:1;font-weight:700}
+main{max-width:1320px;margin:0 auto;padding:24px 24px 60px}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:20px 22px}
+h2{font-size:22px;margin:4px 0 6px}
+h3{font-size:16px;margin:0 0 12px;color:var(--teal)}
+.hint{color:var(--muted);font-size:13px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 18px;background:#E8EFEF;color:var(--teal);font-weight:600}
+button.primary{background:var(--orange);color:#fff;font-size:16px;padding:12px 26px}
+button.primary:hover{filter:brightness(.95)}
+button.ghost{background:transparent;border:1px solid var(--line)}
+input,select{font:inherit;padding:9px 11px;border:1px solid #CFDCDC;border-radius:9px;background:#fff;color:var(--ink);min-width:0}
+input:focus,select:focus{outline:2px solid var(--teal2);outline-offset:0}
+/* 第 1 步 */
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;margin-top:14px}
+.drop{border:2px dashed #B9CCCC;border-radius:var(--r);background:#fff;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:30px;transition:.15s}
+.drop.over{border-color:var(--orange);background:#FFF7EF}
+.drop .big{font-size:22px;font-weight:700;color:var(--teal)}
+.icon{width:64px;height:64px;border-radius:50%;background:#E8EFEF;display:flex;align-items:center;justify-content:center;font-size:30px;color:var(--teal2)}
+.examples{display:flex;flex-direction:column;gap:10px}
+.ex{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;text-align:left;font-weight:500;color:var(--ink)}
+.ex:hover{border-color:var(--teal2);background:#F7FBFB}
+.ex .dot{width:10px;height:10px;border-radius:50%;background:var(--teal2);flex:none}
+.ex[disabled]{opacity:.45;cursor:not-allowed}
+.features{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px}
+.feat{background:#fff;border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+.feat b{display:block;color:var(--teal);margin-bottom:4px}
+/* 第 2 步 */
+.grid2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(400px,1fr);gap:20px;align-items:start}
+.grid2>.card{min-width:0}
+.tablewrap{overflow:auto;max-height:260px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}
+th{position:sticky;top:0;background:#F0F5F5;color:var(--teal);font-weight:700;z-index:1}
+.map{display:grid;grid-template-columns:150px minmax(0,1fr);gap:9px 12px;align-items:center}
+.map select,.map input{width:100%}
+.map label{text-align:right;color:var(--muted)}
+.map label.req::after{content:" *";color:var(--red)}
+.okchip{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:#E6F2E6;color:var(--green);margin-left:6px}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px}
+#v2 .bar{position:sticky;bottom:0;background:var(--bg);padding:12px 0;z-index:5;border-top:1px solid var(--line)}
+.err{color:var(--red);font-weight:600}
+/* 看板 */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:14px 0 18px}
+.kpi{background:#fff;border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px}
+.kpi .v{font-size:30px;font-weight:800;color:var(--teal);line-height:1.15}
+.kpi .l{color:var(--muted);font-size:13px;margin-top:4px}
+.kpi.warn .v{color:var(--orange)}.kpi.alert .v{color:var(--red)}.kpi.good .v{color:var(--green)}
+.row{display:grid;gap:18px;margin-bottom:18px}
+.r-seg{grid-template-columns:380px 1fr}
+.r-rescue{grid-template-columns:1.6fr 1fr}
+.r-stock{grid-template-columns:1fr}
+.r-model{grid-template-columns:1fr 1fr}
+.segcards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.seg{border-radius:12px;padding:13px 14px;background:#F6F9F9;display:flex;gap:12px;align-items:flex-start}
+.seg .pct{flex:none;width:58px;height:58px;border-radius:50%;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px}
+.seg b{display:block;margin-bottom:2px}
+.seg .meta{font-size:12px;color:var(--muted)}
+.seg .plan{font-size:13px;margin-top:4px}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700}
+.b-高{background:#FBE3E0;color:var(--red)}.b-中{background:#FFF1DD;color:#B5651D}.b-低{background:#E6F2E6;color:var(--green)}.b--{background:#EEE;color:#777}
+.list{max-height:440px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.list tr:hover td{background:#F7FBFB;cursor:pointer}
+.probbar{display:inline-block;width:70px;height:8px;border-radius:99px;background:#EEF2F2;vertical-align:middle;margin-right:6px;overflow:hidden}
+.probbar i{display:block;height:100%}
+.cust .empty{color:var(--muted);padding:30px 0;text-align:center}
+.cust .name{font-size:22px;font-weight:800}
+.cust .gauge{height:28px;border-radius:99px;background:#EEF2F2;overflow:hidden;margin:6px 0 4px;position:relative}
+.cust .gauge i{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
+.cust .gauge span{position:absolute;left:12px;top:3px;font-weight:800;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.25)}
+.cust .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+.cust .facts div{background:#F6F9F9;border-radius:10px;padding:10px}
+.cust .facts b{display:block;font-size:18px}
+.cust .adv{border-radius:10px;padding:12px 14px;font-weight:700}
+.banner{border-radius:12px;padding:14px 18px;font-weight:700;font-size:17px;color:#fff;margin-bottom:12px}
+.banner.alert{background:var(--red)}.banner.down{background:var(--teal2)}.banner.ok{background:var(--green)}.banner.na{background:var(--sage)}
+.banner small{display:block;font-weight:500;font-size:13px;opacity:.9;margin-top:3px}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.note{border-radius:10px;padding:10px 14px;background:#F6F9F9;font-size:14px;margin-top:10px}
+.loading{position:fixed;inset:0;background:rgba(244,247,247,.85);display:none;align-items:center;justify-content:center;z-index:50;flex-direction:column;gap:14px}
+.loading.on{display:flex}
+.spin{width:54px;height:54px;border-radius:50%;border:6px solid #D6E3E3;border-top-color:var(--orange);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.lstep{color:var(--teal);font-weight:700;font-size:17px}
+canvas{max-width:100%}
+@media (max-width:1000px){.hero,.grid2,.r-seg,.r-rescue,.r-model{grid-template-columns:1fr}.kpis,.features{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>电商运营助手</h1><span class="sub">订单表 → 客户分群 · 流失预警 · 备货预警</span>
+  <span class="spacer"></span>
+  <div class="steps"><span id="st1" class="on">① 选订单表</span><span id="st2">② 确认列</span><span id="st3">③ 运营看板</span></div>
+</header>
+<main>
+  <!-- 第 1 步 -->
+  <section id="v1" class="view on">
+    <h2>把店铺的订单表交给我</h2>
+    <div class="hint">支持 CSV / TXT / Excel / zip；数据只在这台电脑上分析，不会上传</div>
+    <div class="hero">
+      <div class="drop" id="drop" role="button" tabindex="0">
+        <div class="icon">⬆</div>
+        <div class="big">拖到这里，或点击选择文件</div>
+        <div class="hint">至少要有：客户编号、下单时间、金额（或 数量 + 单价）</div>
+        <input type="file" id="file" accept=".csv,.txt,.xlsx,.xls,.zip" hidden>
+      </div>
+      <div class="card">
+        <h3>没有数据？试试真实店铺示例</h3>
+        <div class="examples" id="examples"><div class="hint">加载中……</div></div>
+      </div>
+    </div>
+    <div class="features">
+      <div class="feat"><b>客户分群</b><span class="hint">RFM + K-Means 自动分群，每群配营销策略</span></div>
+      <div class="feat"><b>流失预警</b><span class="hint">预测未来谁会走，给出挽回名单</span></div>
+      <div class="feat"><b>备货预警</b><span class="hint">按去年同期预测销量，提前提醒备货</span></div>
+      <div class="feat"><b>一键 Excel</b><span class="hint">所有结果导出，客服、采购直接用</span></div>
+    </div>
+  </section>
+
+  <!-- 第 2 步 -->
+  <section id="v2" class="view">
+    <h2>确认每一项对应哪一列</h2>
+    <div class="hint">已按列名自动识别，不对就改。<span id="fname"></span></div>
+    <div class="grid2" style="margin-top:14px">
+      <div class="card">
+        <h3>数据预览（前 6 行）</h3>
+        <div class="toolbar">
+          <span class="hint">分隔符</span>
+          <select id="sep"><option value="">自动（逗号）</option><option>逗号</option><option>空格</option><option>制表符</option><option>分号</option><option>竖线</option></select>
+          <label class="hint"><input type="checkbox" id="nohdr"> 第一行不是表头</label>
+        </div>
+        <div class="tablewrap"><table id="prev"></table></div>
+      </div>
+      <div class="card">
+        <h3>列对应 <span id="okchip"></span></h3>
+        <div class="map" id="map"></div>
+        <h3 style="margin-top:18px">设置</h3>
+        <div class="map">
+          <label>店铺名称</label><input id="shop">
+          <label>多少天不买算流失</label><select id="days"><option>30</option><option>60</option><option selected>90</option><option>180</option></select>
+          <label>货币符号</label><select id="cur"><option>¥</option><option>$</option><option>£</option><option>€</option><option>NT$</option><option>R$</option><option>HK$</option><option>MOP$</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="bar"><button class="ghost" onclick="go(1)">← 换一个文件</button><button class="primary" id="run">开始分析 →</button><span id="err2" class="err"></span></div>
+  </section>
+
+  <!-- 第 3 步 -->
+  <section id="v3" class="view">
+    <div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap">
+      <div><h2 id="dTitle"></h2><div class="hint" id="dSub"></div></div>
+      <span class="spacer" style="flex:1"></span>
+      <button class="ghost" onclick="go(1)">分析另一家店</button>
+      <button class="primary" id="dl">下载 Excel 报表</button>
+    </div>
+    <div class="kpis" id="kpis"></div>
+
+    <div class="row r-seg">
+      <div class="card"><h3>客群构成</h3><canvas id="cSeg" height="260"></canvas></div>
+      <div class="card"><h3>每个客群怎么运营</h3><div class="segcards" id="segs"></div></div>
+    </div>
+
+    <div class="row r-rescue">
+      <div class="card">
+        <h3>挽回名单 <span class="hint" id="rHint"></span></h3>
+        <div class="toolbar"><input id="rSearch" placeholder="搜索客户编号 / 地区" style="flex:1"><select id="rRisk"><option value="">全部风险</option><option>高</option><option>中</option><option>低</option></select></div>
+        <div class="list"><table id="rTable"></table></div>
+      </div>
+      <div class="card cust">
+        <h3>查客户</h3>
+        <div class="toolbar"><input id="cid" placeholder="输入客户编号，或点左边名单" style="flex:1"><button onclick="lookup()">查询</button></div>
+        <div id="cbox"><div class="empty">输入客户编号，看他是谁、会不会走、该怎么做</div></div>
+      </div>
+    </div>
+
+    <div class="row r-stock">
+      <div class="card">
+        <h3>备货预警</h3>
+        <div class="toolbar"><span class="hint">预警日期</span><input type="date" id="sDate"><button onclick="stockAt()">按这一天预测</button><span class="hint" id="sHint"></span></div>
+        <div id="sBanner"></div>
+        <canvas id="cStock" height="110"></canvas>
+        <div class="note" id="sNext"></div>
+      </div>
+    </div>
+
+    <div class="row r-model">
+      <div class="card"><h3>流失模型靠不靠谱</h3><div id="mInfo"></div><canvas id="cImp" height="190"></canvas></div>
+      <div class="card" id="pCard"><h3>客群画像</h3><div id="pBox" class="hint">这份数据没有年龄、性别等客户属性。</div><canvas id="cPor" height="210" style="display:none"></canvas></div>
+    </div>
+  </section>
+</main>
+<div class="loading" id="loading"><div class="spin"></div><div class="lstep" id="lstep">正在分析……</div><div class="hint">几万个客户大约 10–60 秒</div></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const S = {info:null, dash:null, charts:{}};
+const money = (v, c) => (c||'') + Number(v).toLocaleString('zh-CN', {maximumFractionDigits: 0});
+const pct = v => v == null ? '-' : Math.round(v * 100) + '%';
+const riskColor = p => p == null ? '#AAB' : p >= .6 ? '#C0392B' : p >= .3 ? '#E39A2D' : '#2E7D32';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function go(n){
+  document.querySelectorAll('.view').forEach((v,i)=>v.classList.toggle('on', i===n-1));
+  [1,2,3].forEach(i=>$('#st'+i).classList.toggle('on', i===n));
+  window.scrollTo(0,0);
+}
+function loading(on, msg){ $('#loading').classList.toggle('on', on); if(msg) $('#lstep').textContent = msg; }
+async function api(url, opt){
+  const r = await fetch(url, opt); const j = await r.json();
+  if (!r.ok || j.error) throw new Error(j.error || ('请求失败 ' + r.status));
+  return j;
+}
+
+/* ---------- 第 1 步 ---------- */
+async function loadExamples(){
+  const ex = await api('/api/examples');
+  $('#examples').innerHTML = ex.map(e => `<button class="ex" ${e.ready?'':'disabled title="数据还没下载"'} data-id="${esc(e.id)}"><span class="dot"></span>${esc(e.name)}</button>`).join('');
+  document.querySelectorAll('.ex').forEach(b => b.onclick = async () => {
+    loading(true, '读取示例数据……');
+    try { showMapping(await api('/api/example', {method:'POST', body: JSON.stringify({id: b.dataset.id})})); }
+    catch(e){ alert(e.message); } finally { loading(false); }
+  });
+}
+async function upload(f){
+  loading(true, '读取 ' + f.name + ' ……');
+  try {
+    const info = await api('/api/upload', {method:'POST', headers:{'X-Filename': encodeURIComponent(f.name)}, body: f});
+    info.shop = f.name.replace(/\.[^.]+$/, ''); info.days = 90; info.currency = '¥';
+    showMapping(info);
+  } catch(e){ alert(e.message); } finally { loading(false); }
+}
+const drop = $('#drop');
+drop.onclick = () => $('#file').click();
+$('#file').onchange = e => { e.target.files[0] && upload(e.target.files[0]); e.target.value = ''; };
+drop.addEventListener('keydown', e => (e.key === 'Enter' || e.key === ' ') && $('#file').click());
+['dragover','dragenter'].forEach(t => drop.addEventListener(t, e => {e.preventDefault(); drop.classList.add('over');}));
+['dragleave','drop'].forEach(t => drop.addEventListener(t, e => {e.preventDefault(); drop.classList.remove('over');}));
+drop.addEventListener('drop', e => e.dataTransfer.files[0] && upload(e.dataTransfer.files[0]));
+
+/* ---------- 第 2 步 ---------- */
+function showMapping(info){
+  S.info = info;
+  $('#fname').textContent = '文件：' + info.name;
+  $('#sep').value = info.sep || ''; $('#nohdr').checked = !!info.no_header;
+  $('#prev').innerHTML = '<tr>' + info.columns.map(c=>`<th>${esc(c)}</th>`).join('') + '</tr>' +
+    info.preview.map(r => '<tr>' + r.map(v=>`<td>${esc(v)}</td>`).join('') + '</tr>').join('');
+  const opts = ['<option value="">（不用）</option>'].concat(info.columns.map(c=>`<option>${esc(c)}</option>`)).join('');
+  $('#map').innerHTML = info.fields.map(f => {
+    const req = f.label.includes('*'); const lab = f.label.replace(' *','');
+    return `<label class="${req?'req':''}">${esc(lab)}</label><select data-k="${f.key}">${opts}</select>`;
+  }).join('');
+  document.querySelectorAll('#map select').forEach(s => { s.value = info.guess[s.dataset.k] || ''; s.onchange = chk; });
+  if (info.shop) $('#shop').value = info.shop;
+  if (info.days) $('#days').value = String(info.days);
+  if (info.currency) $('#cur').value = info.currency;
+  $('#err2').textContent = ''; chk(); go(2);
+}
+function mapping(){ const m = {}; document.querySelectorAll('#map select').forEach(s => m[s.dataset.k] = s.value); return m; }
+function chk(){
+  const m = mapping(); const ok = m.customer_id && m.date && (m.amount || (m.quantity && m.price));
+  $('#okchip').innerHTML = ok ? '<span class="okchip">必填项已齐</span>' : '<span class="okchip" style="background:#FBE3E0;color:#C0392B">还缺必填项</span>';
+  return ok;
+}
+async function reread(){
+  loading(true, '重新读取……');
+  try { const info = await api('/api/preview', {method:'POST', body: JSON.stringify({path:S.info.path, sep:$('#sep').value||null, no_header:$('#nohdr').checked})});
+        info.shop = $('#shop').value; showMapping({...info, days:$('#days').value, currency:$('#cur').value}); }
+  catch(e){ alert(e.message); } finally { loading(false); }
+}
+$('#sep').onchange = reread; $('#nohdr').onchange = reread;
+$('#run').onclick = async () => {
+  if (!chk()) { $('#err2').textContent = '请先选好带 * 的必填项'; return; }
+  const steps = ['读数据……','客户分群……','训练流失模型……','备货预警……','生成 Excel……']; let i = 0;
+  loading(true, steps[0]); const t = setInterval(()=>{ i = Math.min(i+1, steps.length-1); $('#lstep').textContent = steps[i]; }, 4000);
+  try {
+    const d = await api('/api/analyze', {method:'POST', body: JSON.stringify({
+      path:S.info.path, mapping:mapping(), sep:$('#sep').value||null, no_header:$('#nohdr').checked, columns:S.info.columns,
+      shop:$('#shop').value, days:$('#days').value, currency:$('#cur').value, date_format:S.info.date_format||null})});
+    showDash(d);
+  } catch(e){ $('#err2').textContent = e.message; } finally { clearInterval(t); loading(false); }
+};
+
+/* ---------- 第 3 步：看板 ---------- */
+function chart(id, cfg){ if (S.charts[id]) S.charts[id].destroy(); S.charts[id] = new Chart($('#'+id), cfg); }
+Chart.defaults.font.family = '"Microsoft YaHei", system-ui, sans-serif'; Chart.defaults.color = '#4A5A5A';
+
+function showDash(d){
+  S.dash = d; go(3);
+  $('#dTitle').textContent = d.shop + ' · 运营看板';
+  $('#dSub').textContent = `数据 ${d.range}（以最后一天为“今天”）· 流失 = ${d.horizon} 天没再买`;
+  const st = d.stock || {}; const lv = st.level || 'na';
+  const stockTxt = {alert:'提前备货', down:'减少进货', ok:'正常补货', na:'看 7 天预测'}[lv];
+  $('#kpis').innerHTML = `
+    <div class="kpi"><div class="v">${d.n_cust.toLocaleString()}</div><div class="l">客户 · ${d.n_orders.toLocaleString()} 个订单</div></div>
+    <div class="kpi"><div class="v">${d.k} 群</div><div class="l">自动分出的客群</div></div>
+    <div class="kpi alert"><div class="v">${d.rescue.count.toLocaleString()} 人</div><div class="l">值得挽回（累计消费 ${money(d.rescue.money, d.cur)}）</div></div>
+    <div class="kpi ${lv==='alert'?'alert':lv==='down'?'warn':'good'}"><div class="v">${stockTxt}</div><div class="l">未来 30 天备货建议</div></div>`;
+  // 客群
+  chart('cSeg', {type:'doughnut', data:{labels:d.segments.map(s=>s.name), datasets:[{data:d.segments.map(s=>s.count), backgroundColor:d.segments.map(s=>s.color), borderWidth:2, borderColor:'#fff'}]},
+    options:{cutout:'62%', plugins:{legend:{position:'bottom', labels:{boxWidth:12, padding:12}}, tooltip:{callbacks:{label:c=>` ${c.label}：${c.raw.toLocaleString()} 人（${d.segments[c.dataIndex].pct}%）`}}}}});
+  $('#segs').innerHTML = d.segments.map(s => `<div class="seg"><div class="pct" style="background:${s.color}">${s.pct}%</div><div>
+    <b>${esc(s.name)}</b><div class="meta">${s.count.toLocaleString()} 人 · ${Math.round(s.R)} 天前买过 · 平均 ${s.F} 单 · 消费 ${money(s.M, d.cur)}</div>
+    <div class="plan">${esc(s.plan)}</div></div></div>`).join('');
+  // 挽回名单
+  $('#rHint').textContent = `（高价值 / 流失风险客群里流失概率 ≥ 50%，按消费排序，显示前 ${d.rescue.rows.length} 人）`;
+  renderRescue();
+  // 备货
+  $('#sDate').value = st.origin || '';
+  renderStock(st, true);
+  // 模型
+  const m = d.model; const good = (m.note||'').startsWith('模型可用');
+  $('#mInfo').innerHTML = m.auc == null ? `<div class="note">${esc(m.note)}</div>` :
+    `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="badge ${good?'b-低':'b-中'}" style="font-size:14px">AUC ${m.auc}</span>
+     <span class="hint">F1 ${m.f1} · 历史流失率 ${esc(m.churn_rate)}</span></div><div class="note">${esc(m.note)}</div>`;
+  chart('cImp', {type:'bar', data:{labels:d.importance.map(x=>x.name), datasets:[{data:d.importance.map(x=>x.v), backgroundColor:'#3E7C7B', borderRadius:5}]},
+    options:{indexAxis:'y', plugins:{legend:{display:false}, title:{display:true, text:'哪些信号最能预测流失'}}, scales:{x:{grid:{color:'#EEF2F2'}}, y:{grid:{display:false}}}}});
+  // 画像
+  const pk = Object.keys(d.portrait);
+  if (pk.length){
+    const p = d.portrait[pk[0]]; $('#pBox').textContent = `${pk[0]}：每个客群里的占比（%）`; $('#cPor').style.display='block';
+    const pal = ['#0F3D3E','#3E7C7B','#8AA6A3','#F28C28','#E9C46A','#C0392B','#2E7D32','#6B7B7B','#B5651D','#A3C4BC','#D4A373','#CCD5D5'];
+    chart('cPor', {type:'bar', data:{labels:p.rows.map(r=>r.seg), datasets:p.columns.map((c,i)=>({label:c, data:p.rows.map(r=>r.values[i]), backgroundColor:pal[i%pal.length]}))},
+      options:{indexAxis:'y', scales:{x:{stacked:true, max:100}, y:{stacked:true}}, plugins:{legend:{position:'bottom', labels:{boxWidth:10, font:{size:11}}}}}});
+    $('#pCard').style.display=''; document.querySelector('.r-model').style.gridTemplateColumns='';
+  } else { $('#pCard').style.display='none'; document.querySelector('.r-model').style.gridTemplateColumns='1fr'; }
+  $('#cbox').innerHTML = '<div class="empty">输入客户编号，或点左边名单里的客户</div>';
+}
+
+function renderRescue(){
+  const d = S.dash; const q = $('#rSearch').value.trim(); const rk = $('#rRisk').value;
+  const rows = d.rescue.rows.filter(r => (!q || r.id.includes(q) || (r.region||'').includes(q)) && (!rk || r.risk === rk));
+  $('#rTable').innerHTML = '<tr><th>客户</th><th>客群</th><th>流失概率</th><th>距上次购买</th><th>累计消费</th><th>建议</th></tr>' +
+    (rows.length ? rows.map(r => `<tr data-id="${esc(r.id)}"><td><b>${esc(r.id)}</b><div class="hint">${esc(r.region)}</div></td><td>${esc(r.seg)}</td>
+      <td><span class="probbar"><i style="width:${(r.prob||0)*100}%;background:${riskColor(r.prob)}"></i></span>${pct(r.prob)}</td>
+      <td>${r.R} 天</td><td>${money(r.M, d.cur)}</td><td><span class="badge b-${r.risk}">${r.risk}</span> ${esc(r.advice)}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="hint" style="padding:20px">没有符合条件的客户</td></tr>');
+  document.querySelectorAll('#rTable tr[data-id]').forEach(tr => tr.onclick = () => { $('#cid').value = tr.dataset.id; lookup(); });
+}
+$('#rSearch').oninput = renderRescue; $('#rRisk').onchange = renderRescue;
+
+async function lookup(){
+  const id = $('#cid').value.trim(); if (!id) return;
+  try {
+    const c = await api('/api/customer?id=' + encodeURIComponent(id)); const col = riskColor(c.prob);
+    $('#cbox').innerHTML = `<div class="name">客户 ${esc(c.id)} <span class="hint" style="font-size:14px">${esc(c.region)}</span></div>
+      <span class="badge" style="background:#E8EFEF;color:#0F3D3E">${esc(c.seg)}</span>
+      <div class="facts"><div><b>${c.R} 天</b><span class="hint">距上次购买</span></div><div><b>${c.F} 单</b><span class="hint">订单数</span></div><div><b>${money(c.M, c.cur)}</b><span class="hint">累计消费</span></div></div>
+      <div class="hint">未来 ${S.dash.horizon} 天流失概率</div>
+      <div class="gauge"><i style="width:${Math.max((c.prob||0)*100, 4)}%;background:${col}"></i><span>${pct(c.prob)}</span></div>
+      <div class="adv" style="background:${col}18;color:${col}">${c.risk==='-'?'':c.risk+'风险 · '}${esc(c.advice)}</div>`;
+  } catch(e){ $('#cbox').innerHTML = `<div class="empty err">${esc(e.message)}</div>`; }
+}
+$('#cid').addEventListener('keydown', e => e.key === 'Enter' && lookup());
+
+function renderStock(st, isNow){
+  const d = S.dash; const cur = d.cur; const lv = st.level || 'na';
+  let head = lv==='alert' ? `备货预警：预计未来 30 天销量上涨 ${Math.round(st.change*100)}%，请提前备货`
+           : lv==='down' ? `预计未来 30 天销量下降 ${Math.round(-st.change*100)}%：减少进货，避免积压`
+           : lv==='ok' ? `销量平稳（${st.change>=0?'+':''}${Math.round(st.change*100)}%）：按正常节奏补货`
+           : '历史不足 400 天，不能按去年同期预测；参考下面的 7 天预测';
+  let sub = `过去 30 天日均 ${money(st.past, cur)}` + (st.forecast!=null ? ` → 预计未来 30 天日均 ${money(st.forecast, cur)}（预警线 ${money(st.threshold, cur)}）` : '');
+  if (st.actual) sub += ` · 事后实际 ${money(st.actual.mean, cur)}（${st.actual.mean>=st.past?'+':''}${Math.round((st.actual.mean/st.past-1)*100)}%）`;
+  $('#sBanner').innerHTML = `<div class="banner ${lv}">${head}<small>${sub}</small></div>`;
+  const labels = st.hist.x.concat(st.actual ? st.actual.x : []);
+  const n = st.hist.x.length, m = labels.length;
+  const pad = (arr, from, len) => Array.from({length:m}, (_,i)=> i>=from && i<from+len ? arr[i-from] : null);
+  const fx = st.actual ? st.actual.x.length : 0;
+  const ds = [
+    {label:'过去销量（7 天平均）', data:pad(st.hist.y,0,n), borderColor:'#6B7B7B', borderWidth:2, pointRadius:0, tension:.25},
+    {label:'过去 30 天日均', data:Array.from({length:m},(_,i)=> i>=n-30 && i<n ? st.past : null), borderColor:'#3E7C7B', borderWidth:3, pointRadius:0},
+  ];
+  const fl = Math.max(fx, 30);
+  const L = labels.slice(); for (let i = m; i < n + fl; i++) L.push('');
+  const pad2 = v => Array.from({length:L.length},(_,i)=> i>=n ? v : null);
+  ds.forEach(x => { while (x.data.length < L.length) x.data.push(null); });
+  ds.push({label:'预警线（× 1.5）', data:pad2(st.threshold), borderColor:'#C0392B', borderDash:[6,5], borderWidth:2, pointRadius:0});
+  if (st.forecast != null) ds.push({label:'预计未来 30 天日均', data:pad2(st.forecast), borderColor:'#F28C28', borderWidth:5, pointRadius:0});
+  if (st.actual) { const a = pad(st.actual.y, n, st.actual.x.length); while (a.length < L.length) a.push(null);
+    ds.push({label:'事后实际（7 天平均）', data:a, borderColor:'#2E7D32', borderDash:[3,4], borderWidth:2, pointRadius:0}); }
+  chart('cStock', {type:'line', data:{labels:L, datasets:ds}, options:{interaction:{mode:'index', intersect:false},
+    scales:{x:{ticks:{maxTicksLimit:10, autoSkip:true}, grid:{display:false}}, y:{grid:{color:'#EEF2F2'}, ticks:{callback:v=>money(v, cur)}}},
+    plugins:{legend:{position:'bottom', labels:{boxWidth:14}}}}});
+  $('#sHint').textContent = isNow ? '（默认是数据最后一天的第二天；可以选过去的日期，看当时会不会报警、事后准不准）' : '';
+  $('#sNext').innerHTML = (d.stock.next7||[]).length ? '<b>下周每天大概卖多少（排班、日常补货用）：</b> ' +
+    d.stock.next7.map(x => `${x.d.slice(5)} ${x.w} ${money(x.v, cur)}`).join(' · ') : '历史太短，没有 7 天预测';
+}
+async function stockAt(){
+  const v = $('#sDate').value; if (!v) return;
+  try { renderStock(await api('/api/stock?date=' + v), false); } catch(e){ alert(e.message); }
+}
+$('#dl').onclick = () => { location.href = '/api/download'; };
+
+loadExamples().catch(e => $('#examples').innerHTML = `<div class="err">${esc(e.message)}</div>`);
+</script>
+</body>
+</html>

@@ -299,8 +299,9 @@ def main() -> None:
     run(cfg)
 
 
-def run(cfg: dict) -> Path:
-    """按配置生成运营报表，返回 Excel 路径（命令行和双击版界面都调用它）。"""
+def run(cfg: dict, keep: dict | None = None) -> Path:
+    """按配置生成运营报表，返回 Excel 路径（命令行和双击版界面都调用它）。
+    keep：传入一个字典时，把分析结果（表格、图表数据）也放进去，给网页版看板用。"""
     cur = cfg.get("currency", "")
     horizon = int(cfg.get("churn_days", 90))
     out = Path(cfg.get("output", "tool/output/运营报表.xlsx"))
@@ -370,9 +371,18 @@ def run(cfg: dict) -> Path:
         tab.insert(0, "人数", prof["人数"])
         name = col.split(":", 1)[1]
         sheets[f"客群画像_{name}"[:31]] = tab.reset_index().rename(columns={"index": "客群"})
+        if keep is not None:
+            keep.setdefault("画像", {})[name] = tab
         print(f"    客群画像（{name}，各客群占比 %）：\n" + tab.drop(columns="人数").to_string())
     write_excel(out, sheets)
     print(f"完成：{out}")
+    if keep is not None:
+        keep.update({
+            "out": out, "cur": cur, "horizon": horizon, "k": k, "today": today, "start": orders["day"].min(),
+            "n_cust": len(rfm), "n_orders": len(orders), "detail": detail, "rescue": rescue, "prof": prof,
+            "info": info, "imp": imp, "stock": st, "fc": fc, "daily": orders.groupby("day")["amount"].sum(),
+            "shop": cfg.get("shop_name", ""),
+        })
     return out
 
 
