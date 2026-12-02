@@ -1,0 +1,16 @@
+{
+  "shop_name": "英国 UCI 礼品批发店（示例）",
+  "data": "data/cleaned/uci_clean.csv",
+  "columns": {
+    "order_id": "Invoice",
+    "customer_id": "Customer ID",
+    "date": "InvoiceDate",
+    "quantity": "Quantity",
+    "price": "Price",
+    "product": "StockCode",
+    "region": "Country"
+  },
+  "currency": "£",
+  "churn_days": 90,
+  "output": "tool/output/英国UCI_运营报表.xlsx"
+}

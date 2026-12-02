@@ -1,0 +1,14 @@
+{
+  "shop_name": "巴西 Olist 电商平台（示例）",
+  "data": "data/cleaned/olist_orders_clean.csv",
+  "columns": {
+    "order_id": "order_id",
+    "customer_id": "customer_unique_id",
+    "date": "order_purchase_timestamp",
+    "amount": "订单金额",
+    "region": "customer_state"
+  },
+  "currency": "R$",
+  "churn_days": 90,
+  "output": "tool/output/巴西Olist_运营报表.xlsx"
+}

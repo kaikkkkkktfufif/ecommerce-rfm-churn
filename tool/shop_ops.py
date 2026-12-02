@@ -1,0 +1,311 @@
+"""通用电商运营报表工具：任何一家店铺，给一张订单表，就能得到客户分群、流失预警名单和备货建议。
+
+用法：
+    python tool/shop_ops.py tool/configs/示例配置.json
+
+配置文件（JSON）告诉程序“你的表里哪一列是什么”，见 tool/使用说明.md。程序会：
+1. 读订单表（CSV 或 Excel），按配置把列名对上；金额 < 0 的行当作退货
+2. 客户分群：RFM 取对数后 K-Means，自动选 K（3–6），按中位数给每群起名字、配策略
+3. 流失预警：用“today 往前 N 天”的历史训练随机森林（已知之后 N 天有没有再买），
+   再给每个客户打“未来 N 天不再购买”的概率；输出挽回名单
+4. 备货预警：去年同期涨幅预测未来 30 天，超过过去 30 天 × 1.5 就预警；Holt-Winters 预测未来 7 天
+5. 全部结果写进一个 Excel（运营人员直接打开看）
+方法和课题报告一致，但不依赖任何一份固定数据。
+"""
+
+import argparse
+import json
+import sys
+import warnings
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.cluster import KMeans
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import f1_score, roc_auc_score, silhouette_score
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+warnings.filterwarnings("ignore")
+BASE = Path(__file__).resolve().parent.parent
+SEED = 42
+ALERT = 1.5
+
+PLAN = {
+    "高价值活跃客户": "VIP 维护：专属折扣、新品优先、生日礼",
+    "流失风险客户": "召回：优惠券 + 客服回访",
+    "新客户/潜力客户": "促第二单：第二单优惠、使用引导",
+    "沉睡低价值客户": "低成本触达：只做群发",
+}
+
+
+# ---------------- 1. 读数据 ----------------
+def load(cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
+    path = Path(cfg["data"])
+    path = path if path.is_absolute() else BASE / path
+    if path.suffix.lower() in (".xlsx", ".xls"):
+        df = pd.concat(pd.read_excel(path, sheet_name=None).values(), ignore_index=True)
+    else:
+        try:
+            df = pd.read_csv(path, encoding="utf-8-sig", low_memory=False)
+        except UnicodeDecodeError:
+            df = pd.read_csv(path, encoding="gbk", low_memory=False)
+    c = cfg["columns"]
+    need = ["customer_id", "date"]
+    missing = [k for k in need if k not in c] + [c[k] for k in c if c[k] not in df.columns]
+    if missing:
+        sys.exit(f"配置有误：缺少或找不到这些列 {missing}。表里的列有：{list(df.columns)}")
+    out = pd.DataFrame({
+        "cust": df[c["customer_id"]].astype(str).str.strip(),
+        "date": pd.to_datetime(df[c["date"]], errors="coerce"),
+    })
+    if "amount" in c:
+        out["amount"] = pd.to_numeric(df[c["amount"]], errors="coerce")
+    elif "quantity" in c and "price" in c:
+        out["amount"] = pd.to_numeric(df[c["quantity"]], errors="coerce") * pd.to_numeric(df[c["price"]], errors="coerce")
+    else:
+        sys.exit("配置有误：要么给 amount（金额）列，要么同时给 quantity（数量）和 price（单价）列")
+    out["order"] = df[c["order_id"]].astype(str) if "order_id" in c else out["cust"] + "_" + out["date"].dt.strftime("%Y%m%d")
+    out["product"] = df[c["product"]].astype(str) if "product" in c else np.nan
+    out["region"] = df[c["region"]].astype(str) if "region" in c else ""
+    out = out.dropna(subset=["cust", "date", "amount"])
+    out = out[out["cust"].ne("") & out["cust"].ne("nan")].drop_duplicates()
+    returns = out[out["amount"] < 0]
+    sales = out[out["amount"] > 0]
+    return sales, returns
+
+
+def to_orders(sales: pd.DataFrame) -> pd.DataFrame:
+    o = sales.groupby("order").agg(cust=("cust", "first"), date=("date", "min"), amount=("amount", "sum"),
+                                   region=("region", "first")).sort_values("date")
+    o["day"] = o["date"].dt.normalize()
+    return o
+
+
+# ---------------- 2. 客户分群 ----------------
+def segment(orders: pd.DataFrame, today: pd.Timestamp) -> tuple[pd.DataFrame, pd.DataFrame, int]:
+    g = orders.groupby("cust")
+    rfm = pd.DataFrame({"R": (today - g["day"].max()).dt.days, "F": g.size(), "M": g["amount"].sum(),
+                        "地区": g["region"].agg(lambda s: s.mode().iat[0] if len(s.mode()) else "")})
+    X = StandardScaler().fit_transform(np.log1p(rfm[["R", "F", "M"]]))
+    best = None
+    for k in range(3, 7):
+        lab = KMeans(n_clusters=k, n_init=10, random_state=SEED).fit_predict(X)
+        sil = silhouette_score(X, lab, sample_size=min(10000, len(X)), random_state=SEED)
+        if best is None or sil > best[1]:
+            best = (k, sil, lab)
+    k, _, lab = best
+    rfm["群号"] = lab
+    prof = rfm.groupby("群号").agg(人数=("R", "size"), R中位数=("R", "median"), F均值=("F", "mean"),
+                                 F中位数=("F", "median"), M中位数=("M", "median"))
+    med = rfm[["R", "F", "M"]].median()
+    names = {}
+    for cid, r in prof.iterrows():
+        recent = r["R中位数"] < med["R"]
+        # 和课题报告一致：订单数中位数高于全体，或消费中位数明显高于全体（1.2 倍），算“价值高”
+        valuable = (r["F中位数"] > med["F"]) or (r["M中位数"] > med["M"] * 1.2)
+        names[cid] = ("高价值活跃客户" if recent and valuable else "流失风险客户" if valuable
+                      else "新客户/潜力客户" if recent else "沉睡低价值客户")
+    for n in set(names.values()):  # 重名的按消费高低加 A/B
+        same = sorted([c for c in names if names[c] == n], key=lambda c: -prof.loc[c, "M中位数"])
+        if len(same) > 1:
+            for i, c in enumerate(same):
+                names[c] = f"{n}{'ABCD'[i]}"
+    rfm["客群"] = rfm["群号"].map(names)
+    prof.index = prof.index.map(names)
+    prof["占比%"] = prof["人数"] / len(rfm) * 100
+    prof["策略"] = [PLAN[n.rstrip("ABCD")] for n in prof.index]
+    return rfm.drop(columns="群号"), prof.sort_values("M中位数", ascending=False), k
+
+
+# ---------------- 3. 流失预警 ----------------
+def features(orders: pd.DataFrame, returns: pd.DataFrame, sales: pd.DataFrame, ref: pd.Timestamp) -> pd.DataFrame:
+    o = orders[orders["day"] <= ref]
+    g = o.groupby("cust")
+    X = pd.DataFrame({"R": (ref - g["day"].max()).dt.days, "F": g.size(), "M": g["amount"].sum()})
+    first = g["day"].min()
+    days = o[["cust", "day"]].drop_duplicates().sort_values(["cust", "day"])
+    days["gap"] = days.groupby("cust")["day"].diff().dt.days
+    gs = days.groupby("cust")["gap"]
+    X["平均购买间隔"] = gs.mean().fillna((ref - first).dt.days)
+    X["购买间隔标准差"] = gs.std().fillna(0)
+    months = o.assign(m=o["day"].dt.to_period("M")).groupby("cust")["m"].nunique()
+    span = (ref.to_period("M") - first.dt.to_period("M")).apply(lambda p: p.n) + 1
+    X["复购率"] = months / span
+    o2 = o.assign(rank=g.cumcount(), n=g["amount"].transform("size"))
+    late = o2[o2["rank"] >= o2["n"] - o2["n"] // 2].groupby("cust")["amount"].mean()
+    early = o2[o2["rank"] < o2["n"] // 2].groupby("cust")["amount"].mean()
+    X["客单价趋势"] = (late / early).reindex(X.index).fillna(1.0)
+    X["周末购买占比"] = (o["date"].dt.day_of_week >= 5).groupby(o["cust"]).mean()
+    if sales["product"].notna().any():
+        X["商品种类数"] = sales[sales["date"].dt.normalize() <= ref].groupby("cust")["product"].nunique().reindex(X.index).fillna(0)
+    if len(returns):
+        r = returns[returns["date"].dt.normalize() <= ref].groupby("cust")["order"].nunique().reindex(X.index).fillna(0)
+        X["退货率"] = r / (X["F"] + r)
+    return X
+
+
+def churn(orders, returns, sales, today, horizon):
+    cut = today - pd.Timedelta(days=horizon)
+    hist = features(orders, returns, sales, cut)
+    buyers = set(orders.loc[(orders["day"] > cut) & (orders["day"] <= today), "cust"])
+    y = (~hist.index.isin(buyers)).astype(int)
+    info = {"训练样本（截止日前买过的客户）": len(hist), "其中之后没再买（流失）": int(y.sum()),
+            "流失率": f"{y.mean():.1%}" if len(y) else "-"}
+    if len(hist) < 100 or y.sum() < 20 or (1 - y).sum() < 20:
+        info["说明"] = "历史数据太少或几乎没有流失/留存样本，无法训练流失模型"
+        return None, info, None
+    Xtr, Xte, ytr, yte = train_test_split(hist, y, test_size=0.2, stratify=y, random_state=SEED)
+    mk = lambda: RandomForestClassifier(n_estimators=300, min_samples_leaf=5, class_weight="balanced",
+                                        random_state=SEED, n_jobs=-1)
+    m = mk().fit(Xtr, ytr)
+    p = m.predict_proba(Xte)[:, 1]
+    auc = roc_auc_score(yte, p)
+    info.update({"测试集 ROC-AUC": round(auc, 3), "测试集 F1": round(f1_score(yte, p >= 0.5), 3)})
+    # 模型可不可信：流失率极端或 AUC 太低时提醒，别让运营人员盲目照着名单做
+    if y.mean() > 0.95:
+        info["提醒"] = "几乎所有客户都只买一次就不再来，流失预测意义不大；这家店的重点应是提高复购（首单后引导第二单）"
+    elif auc < 0.65:
+        info["提醒"] = "模型区分能力较弱（AUC < 0.65），流失概率仅供参考"
+    else:
+        info["提醒"] = "模型可用：可以按流失概率安排挽回"
+    model = mk().fit(hist, y)
+    imp = pd.Series(model.feature_importances_, index=hist.columns).sort_values(ascending=False)
+    now = features(orders, returns, sales, today)
+    prob = pd.Series(model.predict_proba(now[hist.columns])[:, 1], index=now.index)
+    return prob, info, imp
+
+
+def advise(seg: str, p) -> tuple[str, str]:
+    base = seg.rstrip("ABCD")
+    if pd.isna(p):
+        return "-", PLAN[base]
+    if p >= 0.6:
+        return "高", ("客服一对一回访 + 专属召回优惠券" if base in ("高价值活跃客户", "流失风险客户") else "批量发召回优惠券")
+    if p >= 0.3:
+        return "中", "推送新品和第二单优惠，保持联系"
+    return "低", PLAN[base]
+
+
+# ---------------- 4. 备货预警 ----------------
+def stock(orders: pd.DataFrame, today: pd.Timestamp) -> tuple[dict, pd.DataFrame | None]:
+    s = orders.groupby("day")["amount"].sum()
+    s = s.reindex(pd.date_range(s.index.min(), today, freq="D"), fill_value=0.0)
+    res = {"过去 30 天日均销售额": round(float(s.iloc[-30:].mean()), 2)}
+    if len(s) >= 400:
+        o = today + pd.Timedelta(days=1)
+        ly = o - pd.Timedelta(days=364)
+        nxt = float(s[ly:ly + pd.Timedelta(days=29)].mean())
+        prv = float(s[ly - pd.Timedelta(days=30):ly - pd.Timedelta(days=1)].mean())
+        ratio = nxt / prv if prv > 0 else np.nan
+        res["去年同期：之后 30 天 / 之前 30 天"] = f"{ratio - 1:+.0%}" if pd.notna(ratio) else "-"
+        res["预计未来 30 天日均销售额"] = round(res["过去 30 天日均销售额"] * ratio, 2) if pd.notna(ratio) else "-"
+        res["结论"] = ("【预警】预计大涨，请提前备货" if ratio > ALERT else "【下降】预计明显下降，减少进货" if ratio < 0.8
+                     else "【正常】按正常节奏补货")
+    else:
+        res["结论"] = "历史不足 400 天，无法用去年同期规则；请参考下面的 7 天预测"
+    fc = None
+    if len(s) >= 56:
+        from statsmodels.tsa.holtwinters import ExponentialSmoothing
+        hw = ExponentialSmoothing(s, trend="add", damped_trend=True, seasonal="add", seasonal_periods=7).fit()
+        f = hw.forecast(7).clip(lower=0)
+        wd = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+        fc = pd.DataFrame({"日期": f.index.strftime("%Y-%m-%d"), "星期": [wd[d.day_of_week] for d in f.index],
+                           "预测销售额": f.round(0).values})
+    return res, fc
+
+
+# ---------------- 5. 写 Excel ----------------
+def write_excel(path: Path, sheets: dict) -> None:
+    from openpyxl.styles import Alignment, Font, PatternFill
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with pd.ExcelWriter(path, engine="openpyxl") as w:
+        for name, df in sheets.items():
+            df.to_excel(w, sheet_name=name, index=False)
+            ws = w.sheets[name]
+            for cell in ws[1]:
+                cell.font = Font(bold=True, color="FFFFFF")
+                cell.fill = PatternFill("solid", fgColor="1F4E79")
+                cell.alignment = Alignment(horizontal="center")
+            for col in ws.columns:
+                width = max(len(str(c.value)) * (2 if any(ord(ch) > 0x2E80 for ch in str(c.value)) else 1)
+                            for c in col if c.value is not None) if any(c.value is not None for c in col) else 8
+                ws.column_dimensions[col[0].column_letter].width = min(max(width + 2, 8), 60)
+            ws.freeze_panes = "A2"
+            if "风险" in df.columns:
+                k = list(df.columns).index("风险") + 1
+                fill = {"高": "F8CBAD", "中": "FFE699", "低": "C6E0B4"}
+                for row in ws.iter_rows(min_row=2):
+                    v = row[k - 1].value
+                    if v in fill:
+                        for c in row:
+                            c.fill = PatternFill("solid", fgColor=fill[v])
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="通用电商运营报表：客户分群 + 流失预警 + 备货建议")
+    ap.add_argument("config", help="配置文件（JSON），见 tool/使用说明.md")
+    args = ap.parse_args()
+    cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    cur = cfg.get("currency", "")
+    horizon = int(cfg.get("churn_days", 90))
+    out = Path(cfg.get("output", "tool/output/运营报表.xlsx"))
+    out = out if out.is_absolute() else BASE / out
+
+    print("1/5 读数据……")
+    sales, returns = load(cfg)
+    orders = to_orders(sales)
+    today = pd.Timestamp(cfg["today"]) if cfg.get("today") else orders["day"].max()
+    orders = orders[orders["day"] <= today]
+    print(f"    {orders['cust'].nunique():,} 个客户，{len(orders):,} 个订单，"
+          f"{orders['day'].min():%Y-%m-%d} 至 {today:%Y-%m-%d}；退货/负金额 {len(returns):,} 行")
+
+    print("2/5 客户分群……")
+    rfm, prof, k = segment(orders, today)
+    print(f"    分成 {k} 群：" + "、".join(f"{n} {r['占比%']:.1f}%" for n, r in prof.iterrows()))
+
+    print(f"3/5 流失预警（未来 {horizon} 天）……")
+    prob, info, imp = churn(orders, returns, sales, today, horizon)
+    print("    " + "；".join(f"{a}：{b}" for a, b in info.items()))
+    rfm["流失概率"] = prob.reindex(rfm.index) if prob is not None else np.nan
+    adv = [advise(s, p) for s, p in zip(rfm["客群"], rfm["流失概率"])]
+    rfm["风险"], rfm["建议"] = [a for a, _ in adv], [b for _, b in adv]
+
+    print("4/5 备货预警……")
+    st, fc = stock(orders, today)
+    print("    " + str(st.get("结论")))
+
+    print("5/5 写 Excel……")
+    detail = rfm.reset_index().rename(columns={"cust": "客户", "R": "距上次购买天数", "F": "订单数", "M": f"累计消费{cur}"})
+    detail["流失概率"] = detail["流失概率"].round(3)
+    detail = detail.sort_values(["流失概率", f"累计消费{cur}"], ascending=[False, False])
+    valuable = detail["客群"].str.rstrip("ABCD").isin(["高价值活跃客户", "流失风险客户"])
+    rescue = detail[valuable & (detail["流失概率"] >= 0.5)].sort_values(f"累计消费{cur}", ascending=False)
+    summary = pd.DataFrame([
+        ("店铺", cfg.get("shop_name", "")), ("数据文件", cfg["data"]),
+        ("数据时间范围", f"{orders['day'].min():%Y-%m-%d} 至 {today:%Y-%m-%d}（today = 最后一天）"),
+        ("客户数", f"{len(rfm):,}"), ("订单数", f"{len(orders):,}"), ("客群数（自动选择）", k),
+        (f"未来 {horizon} 天流失模型", "；".join(f"{a}：{b}" for a, b in info.items())),
+        ("挽回名单人数", f"{len(rescue):,}（高价值/流失风险客群里流失概率 ≥ 50%）"),
+        ("备货结论", st.get("结论")),
+        ("怎么用", "看“挽回名单”安排客服回访；看“客群概览”定营销策略；看“备货预警”定进货量"),
+    ], columns=["项目", "内容"])
+    sheets = {
+        "总览": summary,
+        "客群概览": prof.reset_index().rename(columns={"群号": "客群", "M中位数": f"M中位数{cur}"}).round(2),
+        "挽回名单": rescue,
+        "客户明细": detail,
+        "备货预警": pd.DataFrame(list(st.items()), columns=["项目", "内容"]),
+    }
+    if fc is not None:
+        sheets["未来7天销量预测"] = fc
+    if imp is not None:
+        sheets["模型评估"] = pd.concat([pd.DataFrame(list(info.items()), columns=["项目", "内容"]),
+                                    pd.DataFrame({"项目": "特征重要性：" + imp.index, "内容": imp.round(3).values})])
+    write_excel(out, sheets)
+    print(f"完成：{out}")
+
+
+if __name__ == "__main__":
+    main()
