@@ -1,598 +1,536 @@
 // 生成汇报 PPT：report/汇报PPT.pptx
-// 运行：node report/build_ppt.js（需要 npm 包 pptxgenjs@3；主题颜色用 pptx 技能的 apply_theme.js 写入）
-// PPT 里的数字全部来自报告（已由 src/check_report.py 核对）和 outputs/tables/。
+// 运行：node report/build_ppt.js（需要 npm 包 pptxgenjs@3；图标需要 react-icons、react、react-dom 和 Python 的 pymupdf，没有时用编号代替）
+// 主题颜色用 pptx 技能的 apply_theme.js 写入（环境变量 APPLY_THEME 指向它）。
+// PPT 里的数字全部来自报告（已由 src/check_report.py 核对）、outputs/tables/ 和 git 记录。
 const fs = require("fs");
 const path = require("path");
+const { execSync } = require("child_process");
 const pptxgen = require("pptxgenjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const FIG = path.join(ROOT, "outputs", "figures");
 const OUT = path.join(ROOT, "report", "汇报PPT.pptx");
-const APPLY_THEME = process.env.APPLY_THEME; // pptx 技能里 scripts/apply_theme.js 的路径
+const APPLY_THEME = process.env.APPLY_THEME;
 
 const THEME = {
-  name: "Ecommerce Teal",
+  name: "Ecommerce Ink",
   headFontFace: "Microsoft YaHei",
   bodyFontFace: "Microsoft YaHei",
   colors: {
-    dk1: "1F2A2A", lt1: "FFFFFF", dk2: "0F3D3E", lt2: "EEF4F4",
-    accent1: "3E7C7B", accent2: "F28C28", accent3: "C0392B", accent4: "2E7D32",
-    accent5: "8AA6A3", accent6: "E9C46A", hlink: "3E7C7B", folHlink: "6B7B7B",
+    dk1: "1F2A2A", lt1: "FFFFFF", dk2: "0F3D3E", lt2: "F1F5F5",
+    accent1: "2F6F6E", accent2: "E8833A", accent3: "B83A2E", accent4: "2E7D4F",
+    accent5: "93A9A7", accent6: "F2C14E", hlink: "2F6F6E", folHlink: "6B7B7B",
   },
 };
-const H = THEME.colors; // 只给要求十六进制的选项用
+const H = THEME.colors;
 
-const pres = new pptxgen();
-pres.layout = "LAYOUT_WIDE"; // 13.33 × 7.5 英寸
-pres.title = "基于电商数据的用户行为分析与客群分群";
-pres.author = "罗祺骞、游泓柯";
-pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
-const C = pres.SchemeColor;
-
-// ---------- 版式 ----------
-pres.defineSlideMaster({
-  title: "DARK",
-  background: { color: C.text2 },
-  objects: [
-    { placeholder: { options: { name: "title", type: "title", x: 0.8, y: 2.0, w: 11.7, h: 1.6, fontSize: 40, bold: true,
-      color: C.background1, valign: "bottom", align: "left", margin: 0 }, text: "" } },
-    { placeholder: { options: { name: "body", type: "body", x: 0.8, y: 3.8, w: 11.7, h: 2.4, fontSize: 20,
-      color: C.background2, valign: "top", align: "left", margin: 0 }, text: "" } },
-  ],
-});
-pres.defineSlideMaster({
-  title: "DARK_CONTENT",
-  background: { color: C.text2 },
-  objects: [
-    { placeholder: { options: { name: "title", type: "title", x: 0.6, y: 0.35, w: 12.1, h: 0.85, fontSize: 30, bold: true,
-      color: C.background1, valign: "middle", margin: 0 }, text: "" } },
-  ],
-});
-pres.defineSlideMaster({
-  title: "CONTENT",
-  background: { color: C.background1 },
-  objects: [
-    { placeholder: { options: { name: "title", type: "title", x: 0.6, y: 0.35, w: 12.1, h: 0.85, fontSize: 30, bold: true,
-      color: C.text2, valign: "middle", margin: 0 }, text: "" } },
-  ],
-  slideNumber: { x: 12.4, y: 7.0, w: 0.6, h: 0.3, fontSize: 10, color: "6B7B7B", align: "right" },
-});
-
-// ---------- 小工具 ----------
-function pngSize(file) {
-  const b = fs.readFileSync(path.join(FIG, file));
-  return [b.readUInt32BE(16), b.readUInt32BE(20)];
-}
-function fitImage(slide, file, x, y, maxW, maxH, name) {
-  const [w, h] = pngSize(file);
-  const s = Math.min(maxW / w, maxH / h);
-  const W = w * s, Hh = h * s;
-  slide.addImage({ path: path.join(FIG, file), x: x + (maxW - W) / 2, y: y + (maxH - Hh) / 2, w: W, h: Hh,
-    altText: name, objectName: name });
-}
-function stat(slide, x, y, w, big, label, color, name) {
-  slide.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w, h: 1.45, fill: { color: C.background2 }, line: { type: "none" },
-    rectRadius: 0.12, objectName: name + "_底" });
-  slide.addText(big, { x: x + 0.2, y: y + 0.12, w: w - 0.4, h: 0.75, fontSize: 32, bold: true, color, margin: 0,
-    isTextBox: true, objectName: name + "_数" });
-  slide.addText(label, { x: x + 0.2, y: y + 0.85, w: w - 0.4, h: 0.5, fontSize: 13, color: C.text1, margin: 0,
-    isTextBox: true, objectName: name + "_说明" });
-}
-function bullets(slide, items, x, y, w, h, size = 16, name = "要点") {
-  slide.addText(items.map((t, i) => ({ text: t, options: { bullet: true, breakLine: i < items.length - 1 } })),
-    { x, y, w, h, fontSize: size, color: C.text1, valign: "top", paraSpaceAfter: 8, margin: 0.05, isTextBox: true, objectName: name });
-}
-// 截图：带细边框，下面一行小字说明
-function shot(slide, file, x, y, maxW, maxH, name, caption) {
-  const [w, h] = pngSize(file);
-  const capH = caption ? 0.35 : 0;
-  const sc = Math.min(maxW / w, (maxH - capH) / h);
-  const W = w * sc, Hh = h * sc, X = x + (maxW - W) / 2, Y = y;
-  slide.addShape(pres.shapes.RECTANGLE, { x: X - 0.03, y: Y - 0.03, w: W + 0.06, h: Hh + 0.06, fill: { color: C.background1 },
-    line: { color: "C9D6D6", width: 1 }, shadow: { type: "outer", color: "000000", opacity: 0.18, blur: 6, offset: 2, angle: 45 },
-    objectName: name + "_框" });
-  slide.addImage({ path: path.join(FIG, file), x: X, y: Y, w: W, h: Hh, altText: name, objectName: name });
-  if (caption) slide.addText(caption, { x, y: Y + Hh + 0.08, w: maxW, h: 0.3, fontSize: 12, color: "4A5A5A", align: "center",
-    margin: 0, isTextBox: true, objectName: name + "_说明" });
-}
-function card(slide, x, y, w, h, title, body, col, name, opt = {}) {
-  slide.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w, h, fill: { color: opt.fill || C.background2 }, line: { type: "none" },
-    rectRadius: 0.1, objectName: name + "_底" });
-  slide.addShape(pres.shapes.RECTANGLE, { x, y: y + 0.18, w: 0.08, h: h - 0.36, fill: { color: col }, line: { type: "none" },
-    objectName: name + "_色条" });
-  slide.addText(title, { x: x + 0.25, y: y + 0.1, w: w - 0.4, h: 0.45, fontSize: opt.ts || 16, bold: true, color: C.text2, margin: 0,
-    valign: "middle", isTextBox: true, objectName: name + "_标题" });
-  slide.addText(body, { x: x + 0.25, y: y + 0.55, w: w - 0.4, h: h - 0.65, fontSize: opt.bs || 13, color: C.text1, margin: 0,
-    valign: "top", isTextBox: true, objectName: name + "_内容" });
-}
-const { execSync } = require("child_process");
+// git 记录与大数据测试结果
 const git = (c) => execSync(c, { cwd: ROOT, encoding: "utf-8" }).trim();
 const NCOMMIT = Number(git("git rev-list --count HEAD"));
-const NDAYS = new Set(git("git log --date=short --format=%ad").split("\n")).size;
 const HM = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, "outputs", "tables", "hm_scale_test.json"), "utf-8")); } catch { return null; } })();
 const fmtN = (x) => Number(x).toLocaleString("en-US");
-const hdr = (t) => ({ text: t, options: { bold: true, color: C.background1, fill: { color: C.text2 } } });
 
-const axis = () => ({
-  catAxisLabelColor: "4A5A5A", valAxisLabelColor: "4A5A5A", catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-lt",
-  catAxisLabelFontSize: 12, valAxisLabelFontSize: 11, dataLabelFontFace: "+mn-lt", dataLabelFontSize: 12,
-  dataLabelColor: "1F2A2A", valGridLine: { color: "E3EAEA", size: 0.75 }, catGridLine: { style: "none" },
-  titleFontFace: "+mn-lt", titleColor: "0F3D3E", titleFontSize: 14,
-});
-
-// ---------- 1 封面 ----------
-pres.addSection({ title: "开场" });
-let s = pres.addSlide({ masterName: "DARK", sectionTitle: "开场" });
-s.addText("基于电商数据的用户行为分析与客群分群", { placeholder: "title" });
-s.addText([
-  { text: "RFM + K-Means 客群分群 · 用户流失预测 · 时间序列备货预警", options: { breakLine: true } },
-  { text: " ", options: { breakLine: true } },
-  { text: "数据科学导论 · 澳门城市大学", options: { breakLine: true } },
-  { text: "罗祺骞（分群主线）  游泓柯（预测主线）" },
-], { placeholder: "body" });
-s.addNotes("大家好，我们的课题是用电商数据帮店铺回答三个问题：客户是谁、谁会流失、什么时候备货。");
-
-// ---------- 1b 为什么做 ----------
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "开场" });
-s.addText("我们为什么做这个课题", { placeholder: "title" });
-const pains = [
-  ["获客越来越贵", "流量红利见顶，盲目拉新不划算，留住老客户更重要", C.accent2],
-  ["营销不精准", "优惠平均发给所有人，真正值钱的客户反而没照顾到", C.accent1],
-  ["流失了才发现", "客户已经不来了，店铺才后知后觉", C.accent3],
-];
-pains.forEach(([t, d, col], i) => card(s, 0.6, 1.5 + i * 1.6, 5.6, 1.4, t, d, col, `痛点${i + 1}`, { ts: 19, bs: 15 }));
-s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 6.6, y: 1.5, w: 6.1, h: 4.6, fill: { color: C.text2 }, line: { type: "none" },
-  rectRadius: 0.15, objectName: "三个问题_底" });
-s.addText("我们想用数据帮店铺回答三个问题", { x: 6.95, y: 1.75, w: 5.5, h: 0.6, fontSize: 20, bold: true, color: C.accent6, margin: 0,
-  isTextBox: true, objectName: "三个问题_标题" });
-[["客户是谁？", "客户分群"], ["谁会走？", "流失预测"], ["什么时候备货？", "时间序列预警"]].forEach(([q, m], i) => {
-  s.addText([{ text: q, options: { fontSize: 26, bold: true, color: C.background1, breakLine: true } },
-    { text: "→ " + m, options: { fontSize: 16, color: C.background2 } }],
-    { x: 6.95, y: 2.5 + i * 1.15, w: 5.5, h: 1.05, margin: 0, valign: "middle", isTextBox: true, objectName: `问题${i + 1}` });
-});
-s.addText("更进一步：不只交一份报告，而是做出任何店铺都能直接用的工具", { x: 0.6, y: 6.3, w: 12.1, h: 0.55, fontSize: 18, bold: true,
-  color: C.accent2, margin: 0, isTextBox: true, objectName: "目标升级" });
-s.addNotes("我们的出发点是电商运营的三个痛点。我们想用数据回答三个问题：客户是谁、谁会走、什么时候备货。做到后来，我们给自己加了一个目标：做出别的店也能直接用的工具。");
-
-// ---------- 1c 历程时间线 ----------
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "开场" });
-s.addText("我们的历程：从一个想法到一个能用的工具", { placeholder: "title" });
-const tl = [
-  ["中期答辩", "提出痛点和方案\n老师提三点意见", C.accent5],
-  ["Day 1–3", "清洗两份数据\n分群、四国 + 跨平台对比\n复现 GitHub 基线", C.accent1],
-  ["Day 4–5", "流失预测 + 7 个新特征\n时间序列、节日效应\n发现假尖峰 → 修清洗", C.accent1],
-  ["Day 6–7", "写报告\n全部脚本从头重跑\n71 个数字自动核对", C.accent1],
-  ["缓冲日", "做成通用工具\n换店检验、A/B 工具\n网页版" + (HM ? "、大数据测试" : ""), C.accent2],
-  ["12 月 4 日", "提交", C.accent4],
-];
-s.addShape(pres.shapes.LINE, { x: 0.9, y: 2.55, w: 11.5, h: 0, line: { color: C.accent5, width: 3 }, objectName: "时间线" });
-tl.forEach(([t, d, col], i) => {
-  const x = 0.6 + i * 2.05;
-  s.addShape(pres.shapes.OVAL, { x: x + 0.62, y: 2.27, w: 0.56, h: 0.56, fill: { color: col }, line: { color: C.background1, width: 3 },
-    objectName: `节点${i + 1}_点` });
-  s.addText(t, { x, y: 1.55, w: 1.8, h: 0.55, fontSize: 18, bold: true, color: C.text2, align: "center", margin: 0, isTextBox: true,
-    objectName: `节点${i + 1}_名` });
-  s.addText(d, { x: x - 0.05, y: 3.05, w: 1.9, h: 1.9, fontSize: 13, color: C.text1, align: "center", valign: "top", margin: 0,
-    isTextBox: true, objectName: `节点${i + 1}_说明` });
-});
-stat(s, 0.6, 5.2, 3.9, String(NCOMMIT), `次 GitHub 提交（${NDAYS} 天），每天都能查到`, C.accent1, "提交数");
-stat(s, 4.7, 5.2, 3.9, "7 次", "主要迭代：先做对 → 再通用 → 最后好用", C.accent2, "迭代数");
-stat(s, 8.8, 5.2, 3.9, HM ? "7 份" : "6 份", "尝试过的数据，采用其中真实可用的", C.accent4, "数据份数");
-s.addNotes("这是我们的完整历程。中期答辩后按老师意见扩展，7 天冲刺每天一个任务，缓冲日把方法做成工具并反复检验。");
-
-// ---------- 2 回应老师三点 ----------
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "开场" });
-s.addText("中期答辩后，我们按老师的三点建议改进", { placeholder: "title" });
-const fb = [
-  ["1", "数据集太单一", "加入巴西 Olist；英德法澳四国对比；英国 vs 巴西跨平台对比"],
-  ["2", "别只用常用模型和特征", "RFM 之外新增 7 个行为特征；以 GitHub 半成品为基线做对比实验"],
-  ["3", "加时间维度、做预警", "季节分解、节日效应；Holt-Winters + ARIMA 预测；备货预警及回测"],
-];
-fb.forEach(([n, t, d], i) => {
-  const x = 0.6 + i * 4.1;
-  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.6, w: 3.8, h: 4.6, fill: { color: C.background2 }, line: { type: "none" },
-    rectRadius: 0.15, objectName: `建议${n}_卡片` });
-  s.addShape(pres.shapes.OVAL, { x: x + 0.35, y: 1.95, w: 0.9, h: 0.9, fill: { color: C.accent2 }, line: { type: "none" },
-    objectName: `建议${n}_圆` });
-  s.addText(n, { x: x + 0.35, y: 1.95, w: 0.9, h: 0.9, fontSize: 28, bold: true, color: C.background1, align: "center",
-    valign: "middle", margin: 0, isTextBox: true, objectName: `建议${n}_号` });
-  s.addText(t, { x: x + 0.35, y: 3.05, w: 3.2, h: 0.7, fontSize: 22, bold: true, color: C.text2, margin: 0, isTextBox: true,
-    objectName: `建议${n}_标题` });
-  s.addText("我们做了：" + d, { x: x + 0.35, y: 3.85, w: 3.15, h: 2.2, fontSize: 18, color: C.text1, valign: "top", margin: 0,
-    isTextBox: true, objectName: `建议${n}_内容` });
-});
-s.addNotes("中期答辩时老师提了三点：数据单一、模型和特征太常规、缺少时间维度。我们逐条补上了。");
-
-// ---------- 2b 七天计划 ----------
-pres.addSection({ title: "规划与开源" });
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "规划与开源" });
-s.addText("七天冲刺：每天一个任务，写明谁负责", { placeholder: "title" });
-shot(s, "08_GitHub_README进度表.png", 0.6, 1.45, 7.0, 4.9, "README进度表", "GitHub 仓库首页的进度表（做完一天就打 ✅）");
-bullets(s, [
-  "原计划六周，期末压缩成 7 天冲刺",
-  "罗祺骞：分群主线（Day 2–3）\n游泓柯：预测主线（Day 4–5）\n其余两人一起",
-  "每天做完 → 提交 GitHub → 汇报 → 再做下一天",
-  "12 月 2–4 日缓冲：补漏、扩展成工具、提交",
-], 8.0, 1.6, 4.75, 4.9, 16, "计划要点");
-s.addNotes("我们把计划写进 README，每天做完一天就提交并把状态改成完成。分工上罗祺骞负责分群，我负责预测。");
-
-// ---------- 2c GitHub 开源 ----------
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "规划与开源" });
-s.addText("开源在 GitHub：每天的进度，大家都能看到", { placeholder: "title" });
-shot(s, "08_GitHub_仓库首页.png", 0.6, 1.4, 6.0, 4.4, "仓库首页截图", "仓库首页：代码、数据说明、报告、工具都在这里");
-shot(s, "08_GitHub_每日提交记录.png", 6.75, 1.4, 6.0, 4.4, "提交记录截图", "提交记录：写明第几天、做了什么、谁负责");
-s.addText([
-  { text: "github.com/kaikkkkkktfufif/ecommerce-rfm-churn", options: { bold: true, color: C.accent1, breakLine: true } },
-  { text: `公开仓库 · ${NCOMMIT} 次提交 · 任何人克隆后按 src/01–05 运行，就能复现报告里的全部数字` },
-], { x: 0.6, y: 6.15, w: 12.1, h: 0.8, fontSize: 16, color: C.text1, margin: 0, align: "center", isTextBox: true, objectName: "仓库地址" });
-s.addNotes("整个项目都开源在 GitHub 上。大家可以看到每天的提交，也可以自己下载代码复现我们的结果。");
-
-// ---------- 2d 起点 ----------
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "规划与开源" });
-s.addText("起点：GitHub 上找到的一个开源半成品", { placeholder: "title" });
-shot(s, "08_GitHub_基线半成品项目.png", 0.6, 1.4, 7.0, 5.0, "基线项目截图", "alifialistu/RFMAnalysis-KMeans（Apache-2.0，6 年前上传）");
-s.addText("老师允许从半成品出发。我们先原样复现，再找问题：", { x: 8.0, y: 1.5, w: 4.75, h: 0.9, fontSize: 16, bold: true,
-  color: C.text2, margin: 0, isTextBox: true, objectName: "起点说明" });
-bullets(s, [
-  "只有一个 notebook、一份旧数据",
-  "R、F、M 分开聚类、不取对数 → 99.7% 客户挤在同一档",
-  "肘部法把“客户编号”也当成了特征",
-  "我们的改进版：聚类质量约为原版 5 倍（下一节）",
-], 8.0, 2.45, 4.75, 3.9, 15, "起点问题");
-s.addNotes("我们的起点是 GitHub 上一个 RFM 分群的半成品。我们先复现，找到了三个问题，再在同一份数据上做对比。");
-
-// ---------- 2e 找数据 ----------
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "规划与开源" });
-s.addText("找数据的经过：不是每份数据都能用", { placeholder: "title" });
-const ds = [
-  ["✓ 英国 UCI", "主数据集，礼品批发，免登录", C.accent4],
-  ["✓ 巴西 Olist", "零售平台，跨平台对比", C.accent4],
-  ["✗ 淘宝（阿里天池）", "要登录 + 学生认证；只有点击/购买，没有金额", C.accent3],
-  ["✓ 台湾 Ta Feng 超市", "中文地区真实交易，带年龄段，替代大陆数据", C.accent4],
-  ["✓ 美国 CDNOW", "没参与分析的真实网店，做“换店检验”", C.accent4],
-  ["✗ 同学转来的“中国电商订单”", "检查发现是生成数据：各类订单数几乎完全相等，AUC 0.514", C.accent3],
-  ...(HM ? [[`✓ H&M ${Math.round(HM.rows / 1e4)} 万行`, "Kaggle 比赛数据的公开副本，做大规模测试", C.accent4]] : []),
-];
-ds.forEach(([t, d, col], i) => card(s, 0.6, 1.4 + i * (HM ? 0.79 : 0.92), 6.4, HM ? 0.72 : 0.84, t, d, col, `数据${i + 1}`, { ts: 15, bs: 12 }));
-shot(s, "08_天池点下载后.png", 7.3, 1.45, 5.45, 4.3, "天池登录截图", "阿里天池淘宝数据：点下载提示“您还未登录”");
-s.addText("教训：用数据前先检查它是不是真的", { x: 7.3, y: 6.2, w: 5.45, h: 0.5, fontSize: 16, bold: true, color: C.accent3,
-  align: "center", margin: 0, isTextBox: true, objectName: "数据教训" });
-s.addNotes("找数据并不顺利。大陆电商平台的数据要登录申请，而且淘宝那份没有金额；同学给的中国电商数据检查后发现是程序生成的。我们最后用了台湾超市数据作为中文地区的真实数据。");
-
-// ---------- 3 数据 ----------
-pres.addSection({ title: "数据与方法" });
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "数据与方法" });
-s.addText("两个真实电商数据集：一个批发、一个零售", { placeholder: "title" });
-stat(s, 0.6, 1.55, 2.9, "5,860", "英国 UCI 客户（2009–2011，礼品批发）", C.accent1, "英国客户");
-stat(s, 3.7, 1.55, 2.9, "93,358", "巴西 Olist 用户（2016–2018，零售平台）", C.accent2, "巴西客户");
-stat(s, 6.8, 1.55, 2.9, "41", "UCI 覆盖的国家数", C.accent1, "国家数");
-stat(s, 9.9, 1.55, 2.85, "6,091", "清洗时去掉的“被取消原订单”行", C.accent3, "取消订单");
-bullets(s, [
-  "UCI：106.7 万行交易 → 清洗后 77.3 万行；去掉无客户编号、退货、单价 ≤ 0、重复，以及被整行取消的原订单（£612,901）",
-  "Olist：只保留已交付订单 96,478 个；用 customer_unique_id 识别同一用户",
-  "两份数据都没有年龄信息；非英国国家样本少（澳大利亚只有 14 人），国家对比仅供参考",
-], 0.6, 3.4, 12.1, 2.8, 16, "数据说明");
-s.addNotes("英国是批发商，客户会反复下单；巴西是零售平台，大多数人只买一次。清洗时我们发现只删取消行不够，还要删被取消的原订单。");
-
-// ---------- 4 方法流程 ----------
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "数据与方法" });
-s.addText("方法：四步从数据到运营动作", { placeholder: "title" });
-const steps = [
-  ["数据清洗", "两数据集\n去重、去退货\n去被取消订单"],
-  ["客户分群", "RFM 取对数\nK-Means\n轮廓系数选 K"],
-  ["流失预测", "RFM + 7 个新特征\n随机森林 / XGBoost\n90 天流失"],
-  ["时间规律", "季节分解、节日效应\nHolt-Winters / ARIMA\n备货预警回测"],
-];
-steps.forEach(([t, d], i) => {
-  const x = 0.6 + i * 3.15;
-  s.addShape(pres.shapes.CHEVRON, { x, y: 1.9, w: 3.0, h: 1.1, fill: { color: i % 2 ? C.accent1 : C.text2 }, line: { type: "none" },
-    objectName: `步骤${i + 1}_箭头` });
-  s.addText(t, { x: x + 0.35, y: 1.9, w: 2.3, h: 1.1, fontSize: 18, bold: true, color: C.background1, align: "center",
-    valign: "middle", margin: 0, isTextBox: true, objectName: `步骤${i + 1}_名` });
-  s.addText(d, { x: x + 0.1, y: 3.3, w: 2.8, h: 1.5, fontSize: 15, color: C.text1, align: "center", valign: "top", margin: 0,
-    isTextBox: true, objectName: `步骤${i + 1}_说明` });
-});
-s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.6, y: 5.25, w: 12.1, h: 1.2, fill: { color: C.background2 }, line: { type: "none" },
-  rectRadius: 0.12, objectName: "流失定义_底" });
-s.addText("流失定义：用 2011-06-09 之前的行为算特征，之后 90 天一次都没买 = 流失。特征和标签时间不重叠，不会“偷看答案”。",
-  { x: 0.85, y: 5.25, w: 11.6, h: 1.2, fontSize: 15, color: C.text1, valign: "middle", margin: 0, isTextBox: true, objectName: "流失定义" });
-s.addNotes("四步：清洗、分群、流失预测、时间规律。流失预测特别注意了特征和标签的时间不重叠。");
-
-// ---------- 5 分群结果 ----------
-pres.addSection({ title: "结果" });
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "结果" });
-s.addText("结果一：英国客户分成 4 个客群", { placeholder: "title" });
-fitImage(s, "02_客群雷达图.png", 0.5, 1.4, 5.6, 5.6, "客群雷达图");
-const segs = [
-  ["20.1%", "高价值活跃客户", "16 天前刚买，买了 13 次 → VIP 维护", C.accent4],
-  ["25.2%", "流失风险客户", "买过约 4 次，但已半年没来 → 召回", C.accent2],
-  ["21.1%", "新客户 / 潜力客户", "刚买过，只买了 3 次 → 促第二单", C.accent1],
-  ["33.7%", "沉睡低价值客户", "400 天没来，只买 1 次 → 低成本群发", C.accent5],
-];
-segs.forEach(([p, n, d, col], i) => {
-  const y = 1.5 + i * 1.35;
-  s.addShape(pres.shapes.OVAL, { x: 6.5, y, w: 1.1, h: 1.1, fill: { color: col }, line: { type: "none" }, objectName: `客群${i + 1}_圆` });
-  s.addText(p, { x: 6.5, y, w: 1.1, h: 1.1, fontSize: 15, bold: true, color: C.background1, align: "center", valign: "middle",
-    margin: 0, isTextBox: true, objectName: `客群${i + 1}_占比` });
-  s.addText([{ text: n, options: { bold: true, fontSize: 18, color: C.text2, breakLine: true } },
-    { text: d, options: { fontSize: 14, color: C.text1 } }],
-    { x: 7.85, y, w: 4.9, h: 1.1, valign: "middle", margin: 0, isTextBox: true, objectName: `客群${i + 1}_说明` });
-});
-s.addNotes("RFM 先取对数再做 K-Means，K 等于 4。流失风险客户占四分之一，以前常买，但已经半年没来，是最值得挽回的人。");
-
-// ---------- 6 基线对比 ----------
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "结果" });
-s.addText("和 GitHub 基线项目对比：分群效果明显更好", { placeholder: "title" });
-fitImage(s, "02b_基线vs改进_群人数分布.png", 0.6, 1.35, 12.1, 3.7, "基线对比图");
-stat(s, 0.6, 5.3, 3.9, "99.7%", "基线“会员等级”：客户几乎都在 Bronze 一档", C.accent3, "基线问题");
-stat(s, 4.7, 5.3, 3.9, "4,998 vs 1,006", "聚类质量 CH 指数：改进方法约为基线 5 倍", C.accent4, "CH指数");
-stat(s, 8.8, 5.3, 3.9, "3 个问题", "基线不取对数、F 用行数、肘部法把客户编号当特征", C.accent2, "基线bug");
-s.addNotes("基线是 alifialistu 的 RFMAnalysis-KMeans，Apache-2.0 许可，原版放在仓库 baseline 文件夹。我们在同样的数据上复现它的方法并对比。");
-
-// ---------- 7 跨平台 ----------
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "结果" });
-s.addText("英国 vs 巴西：两个平台的用户完全不同", { placeholder: "title" });
-s.addChart(pres.charts.BAR, [
-  { name: "英国 UCI（批发）", labels: ["复购率", "买过 ≥5 次", "前 10% 用户贡献销售额"], values: [72.4, 36.6, 63.2] },
-  { name: "巴西 Olist（零售）", labels: ["复购率", "买过 ≥5 次", "前 10% 用户贡献销售额"], values: [3.0, 0.02, 38.3] },
-], { x: 0.6, y: 1.4, w: 7.4, h: 5.4, barDir: "col", barGrouping: "clustered", chartColors: [H.accent1, H.accent2],
-  showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0\"%\"", valAxisMaxVal: 90, valAxisLabelFormatCode: "0\"%\"",
-  showLegend: true, legendPos: "b", legendFontFace: "+mn-lt", legendFontSize: 12, legendColor: "1F2A2A",
-  showTitle: true, title: "占用户 / 销售额的百分比", ...axis(), objectName: "跨平台对比图" });
-bullets(s, [
-  "英国：72% 客户会回购，销售额集中在大客户 → 重点是留住老客户",
-  "巴西：97% 只买一次，销售额分散 → 重点是让首单变回头客",
-  "巴西四个州之间差别很小，平台差异远大于地区差异",
-], 8.4, 1.7, 4.35, 4.6, 16, "跨平台要点");
-s.addNotes("同样的方法放到两个平台，结论完全不同。这正好回应了老师说的“不同平台消费群体不一样”。");
-
-// ---------- 8 流失预测 ----------
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "结果" });
-s.addText("结果二：模型能提前找出要流失的客户", { placeholder: "title" });
-stat(s, 0.6, 1.5, 2.85, "0.862", "随机森林 ROC-AUC（XGBoost 0.847）", C.accent1, "AUC");
-stat(s, 3.65, 1.5, 2.85, "94.9%", "风险最高 20% 客户中真的流失（整体 68.0%）", C.accent3, "命中率");
-bullets(s, [
-  "最重要的特征是新加的“复购率”（活跃月份占比）",
-  "加入 7 个新特征：随机森林 AUC 0.848 → 0.862；XGBoost 基本不变，提升要谨慎看待",
-], 0.6, 3.3, 5.9, 3.0, 15, "流失要点");
-s.addChart(pres.charts.BAR, [{ name: "重要性", labels: ["复购率", "R", "M", "F", "平均购买间隔", "购买间隔标准差", "商品种类数"],
-  values: [0.296, 0.135, 0.112, 0.090, 0.084, 0.073, 0.068] }],
-{ x: 6.9, y: 1.4, w: 5.9, h: 5.4, barDir: "bar", chartColors: [H.accent1], showValue: true, dataLabelPosition: "outEnd",
-  dataLabelFormatCode: "0.000", catAxisOrientation: "maxMin", valAxisHidden: true, showLegend: false,
-  showTitle: true, title: "特征重要性（两个模型平均）", ...axis(), objectName: "特征重要性图" });
-s.addNotes("随机森林 AUC 0.862。模型选出的风险最高的两成客户里，95% 真的流失了，可以优先挽回。");
-
-// ---------- 9 节日效应 ----------
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "结果" });
-s.addText("结果三：英国旺季在 9–11 月，巴西在黑五", { placeholder: "title" });
-fitImage(s, "05_节日效应.png", 0.6, 1.35, 12.1, 3.85, "节日效应图");
-stat(s, 0.6, 5.35, 3.9, "+47% ~ +57%", "英国 9–11 月旺季，比全年日均高（两年一致）", C.accent2, "英国旺季");
-stat(s, 4.7, 5.35, 3.9, "≈ 0%", "英国黑五当天几乎没增长；圣诞前两周 −27%", C.accent1, "英国黑五");
-stat(s, 8.8, 5.35, 3.9, "6.4 倍", "巴西黑五当天销售额 / 前 30 天日均", C.accent3, "巴西黑五");
-s.addNotes("英国是批发商，客户 9 到 11 月提前进货，所以黑五和圣诞反而不涨；巴西是普通消费者，黑五是真的购物节。");
-
-// ---------- 10 预测与预警 ----------
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "结果" });
-s.addText("销量预测与备货预警：短期看模型，备货看同比", { placeholder: "title" });
-s.addChart(pres.charts.BAR, [{ name: "MAPE", labels: ["Holt-Winters", "SARIMA", "上周同一天"], values: [26.7, 33.9, 33.9] }],
-  { x: 0.6, y: 1.4, w: 5.6, h: 4.6, barDir: "col", chartColors: [H.accent1], showValue: true, dataLabelPosition: "outEnd",
-    dataLabelFormatCode: "0.0\"%\"", valAxisLabelFormatCode: "0\"%\"", valAxisMaxVal: 40, showLegend: false,
-    showTitle: true, title: "预测误差 MAPE（越低越准）", ...axis(), objectName: "MAPE图" });
-s.addTable([
-  [{ text: "预警方法（2011 年 45 个起点）", options: { bold: true, color: C.background1, fill: { color: C.text2 } } },
-   { text: "实际需要备货", options: { bold: true, color: C.background1, fill: { color: C.text2 } } },
-   { text: "预警正确", options: { bold: true, color: C.background1, fill: { color: C.text2 } } },
-   { text: "误报", options: { bold: true, color: C.background1, fill: { color: C.text2 } } }],
-  ["Holt-Winters 预测", "5", "1", "1"],
-  [{ text: "去年同期涨幅（同比）", options: { bold: true } }, "5", { text: "3", options: { bold: true, color: C.accent4 } }, "1"],
-], { x: 6.6, y: 1.6, w: 6.1, colW: [2.8, 1.3, 1.0, 1.0], fontSize: 14, color: C.text1, border: { type: "solid", pt: 0.75, color: "C9D6D6" },
-  align: "center", valign: "middle", rowH: 0.55, objectName: "预警回测表" });
-bullets(s, [
-  "规则：预计未来 30 天日均 > 过去 30 天 × 1.5 → 提前备货",
-  "Holt-Winters 只学到“一周”规律，没能提前报出 9 月销量猛增",
-  "建议：日常补货用 Holt-Winters，季度备货看去年同期",
-], 6.6, 3.6, 6.1, 2.8, 15, "预警要点");
-s.addNotes("Holt-Winters 预测最准。但备货预警回测发现，按去年同期涨幅来预警效果更好。");
-
-// ---------- 11 应用落地 ----------
-pres.addSection({ title: "落地" });
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "落地" });
-s.addText("应用场景：店里谁、在什么时候用", { placeholder: "title" });
-const roles = [
-  ["老板 / 主管", "每月 1 号", "打开“总览”：客户数、模型能不能信、该多备货还是少备货", C.text2],
-  ["营销", "做活动前", "按客群发不同优惠：VIP 专属折扣、流失风险发召回券、新客促第二单", C.accent1],
-  ["客服", "每周", "照着“挽回名单”一对一回访（UCI 示例 960 人，高风险标红）", C.accent3],
-  ["采购 / 仓储", "旺季前", "看“备货预警”：去年同期涨多少、未来 7 天每天卖多少", C.accent2],
-];
-roles.forEach(([r, w, d, col], i) => {
-  const x = 0.6 + (i % 2) * 6.15, y = 1.5 + Math.floor(i / 2) * 2.15;
-  card(s, x, y, 5.95, 1.95, `${r}  ·  ${w}`, d, col, `角色${i + 1}`, { ts: 19, bs: 15 });
-});
-s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.6, y: 5.95, w: 12.1, h: 0.9, fill: { color: C.text2 }, line: { type: "none" },
-  rectRadius: 0.1, objectName: "新店诊断_底" });
-s.addText("新店 / 小店诊断：如果 99% 客户只买一次（像巴西 Olist），工具会直接提醒“重点是提高复购，不是防流失”",
-  { x: 0.85, y: 5.95, w: 11.6, h: 0.9, fontSize: 15, color: C.background1, valign: "middle", margin: 0, isTextBox: true, objectName: "新店诊断" });
-s.addNotes("这个工具给店里四类人用：老板看总览，营销按客群做活动，客服照名单回访，采购看备货预警。对新店还能做诊断。");
-
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "落地" });
-s.addText("落地：任何店铺都能用的运营报表工具", { placeholder: "title" });
-fitImage(s, "07_网页版_运营看板.png", 0.6, 1.35, 5.6, 5.6, "网页版运营看板");
-s.addTable([
-  [{ text: "店铺（真实数据）", options: { bold: true, color: C.background1, fill: { color: C.text2 } } },
-   { text: "客户数", options: { bold: true, color: C.background1, fill: { color: C.text2 } } },
-   { text: "流失模型", options: { bold: true, color: C.background1, fill: { color: C.text2 } } }],
-  ["英国 UCI 礼品批发", "5,860", "AUC 0.771，可用"],
-  ["巴西 Olist 平台", "93,358", "自动提醒：重点提高复购"],
-  ["美国 CDNOW 唱片网店", "23,502", "AUC 0.823，可用"],
-  ["台湾 Ta Feng 超市", "32,266", "AUC 0.735，带年龄画像"],
-], { x: 6.6, y: 1.5, w: 6.1, colW: [2.4, 1.2, 2.5], fontSize: 13, color: C.text1, border: { type: "solid", pt: 0.75, color: "C9D6D6" },
-  valign: "middle", rowH: 0.5, objectName: "四家店铺表" });
-bullets(s, [
-  "双击打开网页版 → 拖入订单表 → 自动识别列 → 运营看板 + Excel",
-  "报表含客群、挽回名单、备货预警；模型不可信时自动提醒",
-  "另有 A/B 测试工具；A/A 验证（UCI 真实数据）没有误报",
-], 6.6, 4.65, 6.1, 2.2, 14, "工具要点");
-s.addNotes("我们把方法做成了通用工具。CDNOW 和台湾超市都没参与前面的分析，换店不改代码就能跑。");
-
-// ---------- 11b 七次迭代 ----------
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "落地" });
-s.addText("从 GitHub 半成品到可用工具：七次迭代", { placeholder: "title" });
-const iters = [
-  ["GitHub 半成品", "99.7% 客户挤在一档，肘部法有 bug", "取对数 + 三维聚类，CH 1,006 → 4,998"],
-  ["数据清洗", "被取消的原订单还在，销量出现假尖峰", "一对一抵消 6,091 行，全部重跑并核对"],
-  ["只能读课题数据", "列名、日期、格式都写死", "通用工具，兼容 GBK、¥、无表头等，13 项测试通过"],
-  ["换店检验", "没在别的店试过，客群命名会误导", "美国 CDNOW、台湾 Ta Feng 不改代码可用"],
-  ["结果能不能信", "挽回名单有没有用说不清", "A/B 工具 + A/A 测试，没有误报"],
-  ["只有懂代码的人能用", "要写配置、敲命令", "双击打开的桌面窗口，自动认列"],
-  ["界面丑、难用", "像老软件，结果只有 Excel", "网页版运营看板：拖文件、图表、查客户"],
-];
-s.addText("问题", { x: 3.65, y: 1.25, w: 4.3, h: 0.35, fontSize: 13, bold: true, color: C.accent3, margin: 0, isTextBox: true, objectName: "迭代表头_问题" });
-s.addText("我们怎么改 / 效果", { x: 8.15, y: 1.25, w: 4.6, h: 0.35, fontSize: 13, bold: true, color: C.accent4, margin: 0, isTextBox: true, objectName: "迭代表头_改进" });
-iters.forEach(([t, q, a], i) => {
-  const y = 1.65 + i * 0.75;
-  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.6, y, w: 12.1, h: 0.64, fill: { color: i % 2 ? C.background1 : C.background2 },
-    line: { type: "none" }, rectRadius: 0.08, objectName: `迭代${i + 1}_底` });
-  s.addShape(pres.shapes.OVAL, { x: 0.75, y: y + 0.08, w: 0.48, h: 0.48, fill: { color: i < 2 ? C.accent2 : i < 5 ? C.accent1 : C.text2 },
-    line: { type: "none" }, objectName: `迭代${i + 1}_圆` });
-  s.addText(String(i + 1), { x: 0.75, y: y + 0.08, w: 0.48, h: 0.48, fontSize: 15, bold: true, color: C.background1, align: "center",
-    valign: "middle", margin: 0, isTextBox: true, objectName: `迭代${i + 1}_号` });
-  s.addText(t, { x: 1.4, y, w: 2.15, h: 0.64, fontSize: 15, bold: true, color: C.text2, valign: "middle", margin: 0, isTextBox: true,
-    objectName: `迭代${i + 1}_阶段` });
-  s.addText(q, { x: 3.65, y, w: 4.3, h: 0.64, fontSize: 14, color: C.text1, valign: "middle", margin: 0, isTextBox: true,
-    objectName: `迭代${i + 1}_问题` });
-  s.addText("→ " + a, { x: 8.15, y, w: 4.5, h: 0.64, fontSize: 14, color: C.text1, valign: "middle", margin: 0, isTextBox: true,
-    objectName: `迭代${i + 1}_改进` });
-});
-s.addNotes("这个项目不是一次写完的。从 GitHub 上一个半成品出发，每做一步都用真实数据检验：前两次让结果变对，中间三次让方法通用、可信，最后两次让工具好用。");
-
-// ---------- 11c 界面的变化 ----------
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "落地" });
-s.addText("界面的变化：从老式窗口到网页看板", { placeholder: "title" });
-fitImage(s, "06_运营报表工具_双击版.png", 0.6, 1.75, 4.6, 3.9, "改进前_桌面窗口");
-fitImage(s, "07_网页版_运营看板.png", 6.0, 1.7, 6.7, 4.35, "改进后_网页看板");
-s.addText("改进前：桌面窗口", { x: 0.6, y: 1.25, w: 4.6, h: 0.4, fontSize: 16, bold: true, color: C.text1, align: "center", margin: 0,
-  isTextBox: true, objectName: "改进前标题" });
-s.addText("改进后：网页版运营看板", { x: 6.0, y: 1.25, w: 6.7, h: 0.4, fontSize: 16, bold: true, color: C.accent4, align: "center",
-  margin: 0, isTextBox: true, objectName: "改进后标题" });
-s.addShape(pres.shapes.RIGHT_ARROW, { x: 5.3, y: 3.45, w: 0.6, h: 0.5, fill: { color: C.accent2 }, line: { type: "none" }, objectName: "改进箭头" });
-bullets(s, ["改进前：排版挤、像老软件，结果只能去 Excel 里看", "改进后：拖入订单表 → 自动认列 → 图表看板；可搜索名单、点客户看流失概率、备货曲线可回看历史"],
-  0.6, 6.15, 12.1, 0.9, 14, "界面对比要点");
-s.addNotes("同样的分析，最开始只能敲命令；第一次做成桌面窗口，功能有了但不好看、不直观；第二次重做成网页版，三步就能看到运营看板。");
-
-// ---------- 11d 大数据测试 ----------
-if (HM) {
-  s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "落地" });
-  s.addText(`大数据测试：${fmtN(HM.rows)} 行真实交易也能跑`, { placeholder: "title" });
-  stat(s, 0.6, 1.5, 2.9, fmtN(HM.rows), `行交易（H&M，${HM.range.slice(0, 7)} 起）`, C.accent1, "HM行数");
-  stat(s, 3.7, 1.5, 2.9, fmtN(HM.customers), "个客户", C.accent1, "HM客户");
-  stat(s, 6.8, 1.5, 2.9, `${Math.round(HM.seconds / 60)} 分钟`, `跑完全部分析，最高内存 ${HM.peak_gb} GB`, C.accent4, "HM耗时");
-  stat(s, 9.9, 1.5, 2.85, String(HM.auc), "流失模型 AUC", C.accent2, "HMAUC");
-  s.addTable([
-    [hdr("第一次跑时发现的问题"), hdr("我们怎么改")],
-    ["几千万行日期逐个解析，非常慢", "重复的日期、客户编号只转换一次，再映射回每一行"],
-    ["130 多万客户超过 Excel 每页约 104 万行上限", "Excel 放风险最高的 10 万行，完整名单另存 CSV"],
-    ["一百多万客户训练随机森林太慢", "按流失比例抽 20 万人训练，给所有客户打分"],
-  ], { x: 0.6, y: 3.3, w: 12.1, colW: [5.2, 6.9], fontSize: 15, color: C.text1, border: { type: "solid", pt: 0.75, color: "C9D6D6" },
-    valign: "middle", rowH: 0.6, objectName: "大数据问题表" });
-  s.addText("改动前后，原来四家店铺的结果逐行完全一致。注：H&M 公布的价格经过缩放，不解读金额。", { x: 0.6, y: 6.0, w: 12.1, h: 0.6,
-    fontSize: 14, color: "4A5A5A", margin: 0, isTextBox: true, objectName: "大数据说明" });
-  s.addNotes("为了验证方案在大店也能用，我们用 H&M 三千多万行真实交易做了压力测试，发现并解决了三个问题。");
+// ---------- 图标（可选） ----------
+const ICONS = {};
+async function loadIcons(names) {
+  try {
+    // react-icons 生成 SVG，再用 Python 的 pymupdf 转成 PNG（环境变量 PYTHON 指定解释器）
+    const React = require("react");
+    const RDS = require("react-dom/server");
+    const fa = require("react-icons/fa6");
+    const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "icons-"));
+    for (const n of names) {
+      const svg = RDS.renderToStaticMarkup(React.createElement(fa[n], { color: "#FFFFFF", size: 256 }));
+      fs.writeFileSync(path.join(dir, n + ".svg"), svg.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"'));
+    }
+    const py = "import sys,glob,pymupdf\nfor f in glob.glob(sys.argv[1]+'/*.svg'):\n" +
+      "    d=pymupdf.open(f,filetype='svg'); d[0].get_pixmap(matrix=pymupdf.Matrix(1,1),alpha=True).save(f[:-4]+'.png')\n";
+    fs.writeFileSync(path.join(dir, "conv.py"), py);
+    execSync(`"${process.env.PYTHON || "python"}" -I "${path.join(dir, "conv.py")}" "${dir}"`, { stdio: "ignore" });
+    for (const n of names) ICONS[n] = "image/png;base64," + fs.readFileSync(path.join(dir, n + ".png")).toString("base64");
+  } catch (e) {
+    console.log("（没有图标库，用编号代替：" + e.message.split("\n")[0] + "）");
+  }
 }
 
-// ---------- AI 协作 ----------
-pres.addSection({ title: "AI 协作" });
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "AI 协作" });
-s.addText("人和 AI 怎么分工：AI 写得快，我们定方向、挑毛病", { placeholder: "title" });
-const aiRows = [
-  ["写代码", "清洗、分群、流失预测、时间序列、通用工具、网页版", "提需求、看结果，决定改不改"],
-  ["找数据", "搜索公开数据，检查能否免登录下载", "决定用哪份；可疑数据先检验再用"],
-  ["跑实验", "运行、作图、和基线对比、回测", "追问“为什么是 2011 年的数据”“别的店能用吗”"],
-  ["挑毛病", "按意见修改", "指出“界面丑、难用”“演示要本机真实录屏”"],
-  ["写报告", "脚本生成 Word / PPT，自动核对 71 个数字", "定结构和重点，最后把关"],
-];
-s.addText("AI（Claude Code）做了什么", { x: 2.4, y: 1.35, w: 5.0, h: 0.5, fontSize: 18, bold: true, color: C.accent1, margin: 0,
-  isTextBox: true, objectName: "AI列标题" });
-s.addText("我们做了什么", { x: 7.65, y: 1.35, w: 5.0, h: 0.5, fontSize: 18, bold: true, color: C.accent2, margin: 0,
-  isTextBox: true, objectName: "人列标题" });
-aiRows.forEach(([t, a1, b1], i) => {
-  const y = 1.95 + i * 0.95;
-  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.6, y, w: 1.6, h: 0.82, fill: { color: C.text2 }, line: { type: "none" }, rectRadius: 0.08,
-    objectName: `分工${i + 1}_环节底` });
-  s.addText(t, { x: 0.6, y, w: 1.6, h: 0.82, fontSize: 17, bold: true, color: C.background1, align: "center", valign: "middle", margin: 0,
-    isTextBox: true, objectName: `分工${i + 1}_环节` });
-  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 2.35, y, w: 5.1, h: 0.82, fill: { color: C.background2 }, line: { type: "none" }, rectRadius: 0.08,
-    objectName: `分工${i + 1}_AI底` });
-  s.addText(a1, { x: 2.5, y, w: 4.85, h: 0.82, fontSize: 14, color: C.text1, valign: "middle", margin: 0, isTextBox: true, objectName: `分工${i + 1}_AI` });
-  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 7.6, y, w: 5.1, h: 0.82, fill: { color: "FDF1E6" }, line: { type: "none" }, rectRadius: 0.08,
-    objectName: `分工${i + 1}_人底` });
-  s.addText(b1, { x: 7.75, y, w: 4.85, h: 0.82, fontSize: 14, color: C.text1, valign: "middle", margin: 0, isTextBox: true, objectName: `分工${i + 1}_人` });
-});
-s.addNotes("我们用了 AI 编程助手 Claude Code。它写代码、跑实验很快；但做什么、做到什么程度、哪里不好用，是我们决定和发现的。");
+async function build() {
+  const pres = new pptxgen();
+  pres.layout = "LAYOUT_WIDE"; // 13.33 × 7.5 英寸
+  pres.title = "基于电商数据的用户行为分析与客群分群";
+  pres.author = "罗祺骞、游泓柯";
+  pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
+  const C = pres.SchemeColor;
 
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "AI 协作" });
-s.addText("用 AI 的四点心得", { placeholder: "title" });
-const lessons = [
-  ["AI 让我们做得更多", "想法 → 能跑的代码，从几天缩短到几小时；所以才有时间做通用工具、网页版、" + (HM ? "五家真实店铺检验和大数据测试" : "四家真实店铺检验"), C.accent1],
-  ["方向和标准要人来定", "做什么、做到什么程度、什么算“好用”，AI 不会替我们决定；很多关键改进来自我们自己的追问", C.accent2],
-  ["不能盲信 AI", "AI 写的初稿有 2 处舍入错误，第一版网页拖文件会弹两次窗口 → 要求每个数字都能从代码输出找到，用脚本自动核对", C.accent3],
-  ["过程要透明", "代码和每天的提交都在 GitHub 上，报告的每个结论都能追溯到代码和数据", C.accent4],
-];
-lessons.forEach(([t, d, col], i) => {
-  const x = 0.6 + (i % 2) * 6.15, y = 1.5 + Math.floor(i / 2) * 2.65;
-  card(s, x, y, 5.95, 2.4, t, d, col, `心得${i + 1}`, { ts: 21, bs: 16 });
-});
-s.addNotes("四点心得：AI 让我们做得更多；方向要人定；不能盲信，要核对；过程要透明。");
+  // ---------- 版式 ----------
+  pres.defineSlideMaster({ title: "COVER", background: { color: C.text2 }, objects: [] });
+  pres.defineSlideMaster({
+    title: "CONTENT",
+    background: { color: C.background1 },
+    objects: [
+      { placeholder: { options: { name: "title", type: "title", x: 0.6, y: 0.68, w: 12.1, h: 0.8, fontSize: 30, bold: true,
+        color: C.text2, valign: "middle", align: "left", margin: 0 }, text: "" } },
+      { text: { text: "基于电商数据的用户行为分析与客群分群", options: { x: 0.6, y: 7.0, w: 8, h: 0.3, fontSize: 10,
+        color: "8A9A99", margin: 0 } } },
+    ],
+    slideNumber: { x: 12.2, y: 7.0, w: 0.5, h: 0.3, fontSize: 10, color: "8A9A99", align: "right" },
+  });
+  pres.defineSlideMaster({
+    title: "DARK_CONTENT",
+    background: { color: C.text2 },
+    objects: [
+      { placeholder: { options: { name: "title", type: "title", x: 0.6, y: 0.68, w: 12.1, h: 0.8, fontSize: 30, bold: true,
+        color: C.background1, valign: "middle", align: "left", margin: 0 }, text: "" } },
+    ],
+  });
 
-// ---------- 12 商业策略 ----------
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "落地" });
-s.addText("给店铺的建议：按客群、按平台、按季节行动", { placeholder: "title" });
-const tips = [
-  ["留住高价值", "VIP 服务、专属折扣、新品优先；英国前 10% 客户贡献 63% 销售额", C.accent4],
-  ["挽回流失风险", "每月给客户打流失分，前 20% 交客服一对一回访 + 召回券", C.accent3],
-  ["按平台定重点", "复购高的店（英国 72%）重留存；复购低的店（巴西 3%）重第二单", C.accent1],
-  ["按季节备货", "英国 8 月底按同比备货迎接 9–11 月；巴西黑五前重点备货", C.accent2],
-];
-tips.forEach(([t, d, col], i) => {
-  const x = 0.6 + (i % 2) * 6.15, y = 1.55 + Math.floor(i / 2) * 2.6;
-  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w: 5.95, h: 2.35, fill: { color: C.background2 }, line: { type: "none" },
-    rectRadius: 0.12, objectName: `建议卡${i + 1}` });
-  s.addShape(pres.shapes.OVAL, { x: x + 0.35, y: y + 0.4, w: 0.55, h: 0.55, fill: { color: col }, line: { type: "none" },
-    objectName: `建议卡${i + 1}_点` });
-  s.addText(t, { x: x + 1.1, y: y + 0.3, w: 4.6, h: 0.75, fontSize: 20, bold: true, color: C.text2, valign: "middle", margin: 0,
-    isTextBox: true, objectName: `建议卡${i + 1}_标题` });
-  s.addText(d, { x: x + 1.1, y: y + 1.05, w: 4.6, h: 1.1, fontSize: 15, color: C.text1, valign: "top", margin: 0,
-    isTextBox: true, objectName: `建议卡${i + 1}_内容` });
-});
-s.addNotes("四条建议：留住高价值、挽回流失风险、按平台定重点、按季节备货。");
+  // ---------- 小工具 ----------
+  const pngSize = (f) => { const b = fs.readFileSync(path.join(FIG, f)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+  const T = (s, text, o) => s.addText(text, { margin: 0, isTextBox: true, color: C.text1, valign: "top", ...o });
+  function page(section, title, notes) {
+    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: section.replace(/^\d+\s+/, "") });
+    T(s, section, { x: 0.6, y: 0.32, w: 8, h: 0.32, fontSize: 13, bold: true, color: C.accent2, charSpacing: 2, objectName: "栏目" });
+    s.addText(title, { placeholder: "title" });
+    if (notes) s.addNotes(notes);
+    return s;
+  }
+  function img(s, file, x, y, maxW, maxH, name, opt = {}) {
+    const [w, h] = pngSize(file);
+    const sc = Math.min(maxW / w, maxH / h);
+    const W = w * sc, Hh = h * sc;
+    const X = opt.alignLeft ? x : x + (maxW - W) / 2, Y = opt.alignTop === false ? y + (maxH - Hh) / 2 : y;
+    if (opt.frame) {
+      s.addShape(pres.shapes.RECTANGLE, { x: X, y: Y, w: W, h: Hh, fill: { color: C.background1 }, line: { color: "D5DEDD", width: 0.75 },
+        shadow: { type: "outer", color: "0F3D3E", opacity: 0.16, blur: 8, offset: 3, angle: 90 }, objectName: name + "_框" });
+    }
+    s.addImage({ path: path.join(FIG, file), x: X, y: Y, w: W, h: Hh, altText: name, objectName: name });
+    if (opt.caption) T(s, opt.caption, { x: X, y: Y + Hh + 0.1, w: W, h: 0.3, fontSize: 11, color: "6B7B7B", align: "center", objectName: name + "_说明" });
+    return { X, Y, W, H: Hh };
+  }
+  function badge(s, x, y, d, icon, fill, label, name) {
+    s.addShape(pres.shapes.OVAL, { x, y, w: d, h: d, fill: { color: fill }, line: { type: "none" }, objectName: name + "_圆" });
+    if (icon && ICONS[icon]) {
+      const k = d * 0.5;
+      s.addImage({ data: ICONS[icon], x: x + (d - k) / 2, y: y + (d - k) / 2, w: k, h: k, altText: name, objectName: name + "_图标" });
+    } else {
+      T(s, label || "", { x, y, w: d, h: d, fontSize: d * 22, bold: true, color: C.background1, align: "center", valign: "middle",
+        objectName: name + "_号" });
+    }
+  }
+  function panel(s, x, y, w, h, name, fill) {
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w, h, fill: { color: fill || C.background2 }, line: { type: "none" },
+      rectRadius: 0.08, objectName: name });
+  }
+  function stat(s, x, y, w, big, label, color, name) {
+    panel(s, x, y, w, 1.4, name + "_底");
+    T(s, big, { x: x + 0.25, y: y + 0.16, w: w - 0.5, h: 0.65, fontSize: 30, bold: true, color, valign: "middle", objectName: name + "_数" });
+    T(s, label, { x: x + 0.25, y: y + 0.82, w: w - 0.5, h: 0.5, fontSize: 13, color: "4A5A5A", objectName: name + "_说明" });
+  }
+  function bullets(s, items, x, y, w, h, size = 15, name = "要点") {
+    s.addText(items.map((t, i) => ({ text: t, options: { bullet: { indent: 16 }, breakLine: i < items.length - 1 } })),
+      { x, y, w, h, fontSize: size, color: C.text1, valign: "top", paraSpaceAfter: 10, margin: 0, isTextBox: true, objectName: name });
+  }
+  const hdr = (t) => ({ text: t, options: { bold: true, color: C.background1, fill: { color: C.text2 }, valign: "middle" } });
+  const tableOpt = (o) => ({ fontSize: 13, color: C.text1, border: { type: "solid", pt: 0.75, color: "D5DEDD" }, valign: "middle",
+    margin: [4, 6, 4, 6], ...o });
+  const axis = () => ({
+    catAxisLabelColor: "4A5A5A", valAxisLabelColor: "4A5A5A", catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-lt",
+    catAxisLabelFontSize: 12, valAxisLabelFontSize: 11, dataLabelFontFace: "+mn-lt", dataLabelFontSize: 12,
+    dataLabelColor: "1F2A2A", valGridLine: { color: "E3EAEA", size: 0.75 }, catGridLine: { style: "none" },
+    titleFontFace: "+mn-lt", titleColor: "0F3D3E", titleFontSize: 14,
+  });
 
-// ---------- 13 结论与不足 ----------
-pres.addSection({ title: "结尾" });
-s = pres.addSlide({ masterName: "DARK_CONTENT", sectionTitle: "结尾" });
-s.addText("我们做到了什么，还差什么", { placeholder: "title" });
-const endCards = [
-  ["我们做到了", ["分 4 个客群，效果约为基线 5 倍", "英国 vs 巴西：复购率 72% vs 3%", "流失预测 AUC 0.862；英国旺季 9–11 月", "网页版工具：" + (HM ? "五家真实店铺可用，3,000 多万行也能跑" : "四家真实店铺可用"), "全过程开源在 GitHub，可复现"], C.accent2],
-  ["还不够", ["UCI 数据较旧，客户以批发商为主", "大陆电商真实订单要申请，还没试过", "发券效果要在真实店铺做 A/B 测试", "工具需要先装 Python 环境"], C.accent5],
-];
-endCards.forEach(([t, items, col], i) => {
-  const x = 0.6 + i * 6.15;
-  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.5, w: 5.95, h: 4.4, fill: { color: C.background1 }, line: { type: "none" },
-    rectRadius: 0.15, objectName: `结尾卡${i + 1}` });
-  s.addShape(pres.shapes.OVAL, { x: x + 0.4, y: 1.8, w: 0.55, h: 0.55, fill: { color: col }, line: { type: "none" }, objectName: `结尾卡${i + 1}_点` });
-  s.addText(t, { x: x + 1.15, y: 1.75, w: 4.4, h: 0.65, fontSize: 24, bold: true, color: C.text2, valign: "middle", margin: 0,
-    isTextBox: true, objectName: `结尾卡${i + 1}_标题` });
-  s.addText(items.map((it, k) => ({ text: it, options: { bullet: true, breakLine: k < items.length - 1 } })),
-    { x: x + 0.4, y: 2.6, w: 5.2, h: 3.1, fontSize: 17, color: C.text1, valign: "top", paraSpaceAfter: 8, margin: 0.05,
-      isTextBox: true, objectName: `结尾卡${i + 1}_内容` });
-});
-s.addText("代码与报告：github.com/kaikkkkkktfufif/ecommerce-rfm-churn　　谢谢！", { x: 0.6, y: 6.3, w: 12.1, h: 0.6, fontSize: 18,
-  color: C.background1, margin: 0, isTextBox: true, objectName: "结尾谢谢" });
-s.addNotes("总结：分群告诉我们客户是谁，流失模型告诉我们谁要走，时序模型告诉我们什么时候备货。谢谢大家。");
+  const S1 = "01  研究背景与目标", S2 = "02  数据与方法", S3 = "03  研究结果", S4 = "04  工具化与迭代", S5 = "05  开源与协作", S6 = "06  总结";
 
-(async () => {
+  // ================= 封面 =================
+  pres.addSection({ title: "封面" });
+  let s = pres.addSlide({ masterName: "COVER", sectionTitle: "封面" });
+  T(s, "数据科学导论 · 期末课题汇报", { x: 0.7, y: 1.2, w: 6.4, h: 0.4, fontSize: 15, bold: true, color: C.accent6, charSpacing: 2, objectName: "封面栏目" });
+  T(s, "基于电商数据的\n用户行为分析与客群分群", { x: 0.7, y: 1.8, w: 6.6, h: 2.0, fontSize: 36, bold: true, color: C.background1,
+    valign: "middle", objectName: "封面标题" });
+  T(s, "RFM 客群分群 · 流失预测 · 时间序列备货预警", { x: 0.7, y: 3.95, w: 6.4, h: 0.45, fontSize: 17, color: C.background2, objectName: "封面副标题" });
+  T(s, [{ text: "澳门城市大学", options: { breakLine: true } }, { text: "罗祺骞（分群主线）　游泓柯（预测主线）" }],
+    { x: 0.7, y: 5.0, w: 6.4, h: 0.85, fontSize: 15, color: C.background1, paraSpaceAfter: 4, objectName: "封面成员" });
+  T(s, "github.com/kaikkkkkktfufif/ecommerce-rfm-churn", { x: 0.7, y: 6.15, w: 6.4, h: 0.35, fontSize: 13, color: C.accent5, objectName: "封面仓库" });
+  img(s, "07_网页版_运营看板.png", 7.6, 1.2, 5.2, 5.1, "封面_运营看板", { frame: true, alignTop: false });
+  s.addNotes("各位老师、同学好。我们的课题是基于电商数据的用户行为分析与客群分群，研究内容包括客群分群、流失预测与销售时间规律，并在此基础上开发了可供店铺直接使用的运营工具。");
+
+  // ================= 目录 =================
+  s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "封面" });
+  T(s, "CONTENTS", { x: 0.6, y: 0.32, w: 8, h: 0.32, fontSize: 13, bold: true, color: C.accent2, charSpacing: 4, objectName: "栏目" });
+  s.addText("汇报内容", { placeholder: "title" });
+  const toc = [
+    ["01", "研究背景与目标", "现实问题、研究问题与中期意见的回应"],
+    ["02", "数据与方法", "数据来源与筛选、清洗规则、方法框架"],
+    ["03", "研究结果", "客群画像、跨平台对比、流失预测、时间规律"],
+    ["04", "工具化与迭代", "应用场景、运营助手、迭代过程与缺陷"],
+    ["05", "开源与协作", "GitHub 开源项目、人机协作与研究心得"],
+    ["06", "总结", "结论、局限与改进方向"],
+  ];
+  toc.forEach(([n, t, d], i) => {
+    const x = 0.6 + (i % 3) * 4.1, y = 1.85 + Math.floor(i / 3) * 2.45;
+    panel(s, x, y, 3.85, 2.15, `目录${n}_底`);
+    T(s, n, { x: x + 0.35, y: y + 0.25, w: 1.5, h: 0.7, fontSize: 34, bold: true, color: C.accent2, objectName: `目录${n}_号` });
+    T(s, t, { x: x + 0.35, y: y + 0.98, w: 3.2, h: 0.45, fontSize: 19, bold: true, color: C.text2, objectName: `目录${n}_名` });
+    T(s, d, { x: x + 0.35, y: y + 1.45, w: 3.25, h: 0.55, fontSize: 13, color: "4A5A5A", objectName: `目录${n}_说明` });
+  });
+
+  // ================= 01 研究背景 =================
+  pres.addSection({ title: "研究背景与目标" });
+  s = page(S1, "研究背景：电商运营面临的三个问题",
+    "电商运营普遍面临三个问题：获客成本上升、营销资源分配不精准、客户流失难以及时发现。据此我们提出三个研究问题：客户由哪些群体构成，哪些客户可能流失，以及销售何时出现高峰。");
+  const pains = [
+    ["FaArrowTrendUp", "获客成本上升", "流量红利减弱，新客获取成本持续上升，存量客户运营的重要性提高。", C.accent2],
+    ["FaBullseye", "营销资源分配不精准", "优惠与营销资源平均分配，高价值客户未获得重点维护。", C.accent1],
+    ["FaUserMinus", "客户流失难以及时发现", "流失往往在客户停止购买之后才被察觉，挽回时机已经错过。", C.accent3],
+  ];
+  pains.forEach(([ic, t, d, col], i) => {
+    const y = 1.85 + i * 1.6;
+    badge(s, 0.6, y + 0.1, 0.85, ic, col, String(i + 1), `痛点${i + 1}`);
+    T(s, t, { x: 1.7, y, w: 4.9, h: 0.45, fontSize: 19, bold: true, color: C.text2, objectName: `痛点${i + 1}_名` });
+    T(s, d, { x: 1.7, y: y + 0.5, w: 4.9, h: 0.85, fontSize: 14, color: "4A5A5A", objectName: `痛点${i + 1}_说明` });
+  });
+  panel(s, 7.0, 1.75, 5.7, 4.95, "研究问题_底", C.text2);
+  T(s, "研究问题", { x: 7.4, y: 2.0, w: 5.0, h: 0.45, fontSize: 18, bold: true, color: C.accent6, objectName: "研究问题_标题" });
+  [["客户由哪些群体构成？", "RFM + K-Means 客群分群"], ["哪些客户可能流失？", "随机森林 / XGBoost 流失预测"], ["销售何时出现高峰？", "季节分解、Holt-Winters / ARIMA 与备货预警"]]
+    .forEach(([q, m], i) => {
+      T(s, `Q${i + 1}`, { x: 7.4, y: 2.7 + i * 1.25, w: 0.8, h: 0.5, fontSize: 22, bold: true, color: C.accent2, objectName: `问题${i + 1}_号` });
+      T(s, [{ text: q, options: { fontSize: 19, bold: true, color: C.background1, breakLine: true } },
+        { text: m, options: { fontSize: 13, color: "C9D9D7" } }], { x: 8.2, y: 2.65 + i * 1.25, w: 4.3, h: 1.0, objectName: `问题${i + 1}` });
+    });
+
+  s = page(S1, "对中期答辩意见的回应",
+    "中期答辩后，老师提出三点意见：数据集较单一、模型与特征较常规、缺少时间维度。我们逐条进行了补充，对应工作如图所示。");
+  const fb = [
+    ["FaDatabase", "数据集较为单一", ["增加巴西 Olist 零售平台数据", "英、德、法、澳四国对比", "英国与巴西跨平台对比", "另以两家真实店铺做外部验证"]],
+    ["FaFlask", "模型与特征较为常规", ["在 RFM 之外新增 7 个行为特征", "以 GitHub 开源项目为基线做对比实验", "增加 A/B 检验工具与 A/A 验证"]],
+    ["FaChartLine", "缺少时间维度", ["季节分解与节日、旺季效应分析", "Holt-Winters 与 SARIMA 销量预测", "同比备货预警规则及历史回测"]],
+  ];
+  fb.forEach(([ic, t, items], i) => {
+    const x = 0.6 + i * 4.1;
+    panel(s, x, 1.9, 3.85, 4.2, `意见${i + 1}_底`);
+    badge(s, x + 0.35, 2.1, 0.8, ic, i === 0 ? C.accent1 : i === 1 ? C.accent2 : C.text2, String(i + 1), `意见${i + 1}`);
+    T(s, `意见 ${i + 1}`, { x: x + 1.35, y: 2.1, w: 2.3, h: 0.35, fontSize: 13, color: "6B7B7B", objectName: `意见${i + 1}_序` });
+    T(s, t, { x: x + 1.35, y: 2.45, w: 2.4, h: 0.5, fontSize: 18, bold: true, color: C.text2, objectName: `意见${i + 1}_名` });
+    bullets(s, items, x + 0.35, 3.3, 3.25, 3.2, 15, `意见${i + 1}_回应`);
+  });
+
+  // ================= 02 数据与方法 =================
+  pres.addSection({ title: "数据与方法" });
+  s = page(S2, "数据来源与筛选",
+    "我们对多份公开数据进行了评估。英国 UCI 与巴西 Olist 作为主分析数据；CDNOW 与台湾大丰超市用于外部验证。阿里天池的淘宝数据需登录认证，且缺少金额字段；另一份来源不明的“中国电商订单数据”经检验为程序生成的数据，均未采用。");
+  const G = { text: "采用", options: { bold: true, color: C.accent4 } }, R0 = { text: "未采用", options: { bold: true, color: C.accent3 } };
+  const dsRows = [
+    [hdr("数据集"), hdr("来源与获取方式"), hdr("结论"), hdr("用途 / 原因")],
+    ["英国 UCI Online Retail II", "UCI 公开数据，免登录下载", G, "主数据集（礼品批发，2009–2011）"],
+    ["巴西 Olist", "GitHub 公开镜像", G, "零售平台，跨平台对比"],
+    ["美国 CDNOW", "论文作者公开发布", G, "外部验证：未参与建模的网店"],
+    ["台湾大丰（Ta Feng）超市", "MIT 许可的公开副本", G, "中文地区真实交易，含年龄段"],
+    ...(HM ? [["H&M 服装零售", "Kaggle 比赛数据的公开副本", G, `大规模测试（${Math.round(HM.rows / 1e4).toLocaleString("en-US")} 万行）`]] : []),
+    ["淘宝用户行为（阿里天池）", "需登录并完成学生认证", R0, "无法直接获取；仅有行为记录，无金额"],
+    ["“中国电商订单数据”", "来源不明的 CSV 文件", R0, "分布高度均匀，判定为程序生成"],
+  ];
+  s.addTable(dsRows, tableOpt({ x: 0.6, y: 1.8, w: 8.3, colW: [2.35, 2.2, 0.85, 2.9], rowH: 0.56, fontSize: 12.5 }));
+  img(s, "08_天池点下载后.png", 9.25, 1.8, 3.45, 3.0, "天池登录截图", { frame: true, caption: "阿里天池：未登录无法下载" });
+  panel(s, 9.25, 5.45, 3.45, 1.25, "数据核验_底");
+  T(s, [{ text: "数据核验", options: { bold: true, color: C.accent3, breakLine: true } },
+    { text: "外部数据在使用前先检查分布特征与来源，避免以生成数据得出结论。" }],
+    { x: 9.45, y: 5.55, w: 3.1, h: 1.1, fontSize: 12.5, objectName: "数据核验" });
+
+  s = page(S2, "主数据集概况与清洗",
+    "主数据集为英国 UCI 礼品批发数据与巴西 Olist 零售平台数据。清洗过程中，除删除退货、无客户编号、单价异常与重复记录外，还将被整单取消的原订单与取消记录一一抵消。");
+  stat(s, 0.6, 1.8, 2.85, "5,860", "英国 UCI 客户（2009–2011，礼品批发）", C.accent1, "英国客户");
+  stat(s, 3.68, 1.8, 2.85, "93,358", "巴西 Olist 用户（2016–2018，零售）", C.accent2, "巴西客户");
+  stat(s, 6.76, 1.8, 2.85, "41", "UCI 覆盖的国家与地区数", C.accent1, "国家数");
+  stat(s, 9.84, 1.8, 2.86, "6,091", "清洗时抵消的“被取消原订单”行", C.accent3, "取消订单");
+  bullets(s, [
+    "UCI：106.7 万行交易，清洗后 77.3 万行；删除无客户编号、退货、单价 ≤ 0 与重复记录，并抵消被整单取消的原订单（£612,901）",
+    "Olist：仅保留已交付订单 96,478 个；以 customer_unique_id 识别同一用户",
+    "局限：两份数据均无年龄信息；非英国国家样本较少（澳大利亚仅 14 人），国家对比仅供参考",
+  ], 0.6, 3.6, 5.6, 3.2, 14, "数据说明");
+  img(s, "09_原始订单表节选.png", 6.6, 3.55, 6.1, 2.95, "原始订单表", { frame: true, caption: "原始订单表节选：红色为取消订单，黄色为缺失客户编号" });
+
+  s = page(S2, "研究方法框架",
+    "研究分为四个步骤：数据清洗、客户分群、流失预测与时间规律分析。流失预测中，特征窗口与标签窗口在时间上不重叠，避免信息泄露。");
+  const steps = [
+    ["FaBroom", "数据清洗", ["两份数据集", "去重、去退货", "抵消被取消订单"]],
+    ["FaLayerGroup", "客户分群", ["RFM 对数变换", "K-Means 聚类", "轮廓系数选 K"]],
+    ["FaUserClock", "流失预测", ["RFM + 7 个新特征", "随机森林 / XGBoost", "90 天流失定义"]],
+    ["FaChartLine", "时间规律", ["季节分解、节日效应", "Holt-Winters / SARIMA", "备货预警与回测"]],
+  ];
+  steps.forEach(([ic, t, d], i) => {
+    const x = 0.6 + i * 3.1;
+    panel(s, x, 1.85, 2.85, 3.3, `步骤${i + 1}_底`);
+    badge(s, x + 0.3, 2.15, 0.8, ic, i % 2 ? C.accent1 : C.text2, String(i + 1), `步骤${i + 1}`);
+    T(s, `0${i + 1}`, { x: x + 1.95, y: 2.2, w: 0.7, h: 0.5, fontSize: 18, bold: true, color: C.accent5, align: "right", objectName: `步骤${i + 1}_序` });
+    T(s, t, { x: x + 0.3, y: 3.15, w: 2.4, h: 0.5, fontSize: 19, bold: true, color: C.text2, objectName: `步骤${i + 1}_名` });
+    T(s, d.join("\n"), { x: x + 0.3, y: 3.7, w: 2.4, h: 1.3, fontSize: 14, color: "4A5A5A", paraSpaceAfter: 4, objectName: `步骤${i + 1}_说明` });
+    if (i < 3) s.addShape(pres.shapes.RIGHT_ARROW, { x: x + 2.88, y: 3.35, w: 0.2, h: 0.3, fill: { color: C.accent5 }, line: { type: "none" }, objectName: `步骤${i + 1}_箭头` });
+  });
+  panel(s, 0.6, 5.5, 12.1, 1.15, "流失定义_底", "FBEEE3");
+  T(s, [{ text: "流失定义：", options: { bold: true, color: C.accent2 } },
+    { text: "以 2011-06-09 之前的行为构造特征，此后 90 天内未再购买即记为流失；特征与标签时间不重叠" }],
+    { x: 0.9, y: 5.5, w: 11.5, h: 1.15, fontSize: 15, valign: "middle", objectName: "流失定义" });
+
+  // ================= 03 研究结果 =================
+  pres.addSection({ title: "研究结果" });
+  s = page(S3, "英国客户可划分为四个客群",
+    "RFM 经对数变换与标准化后进行 K-Means 聚类，轮廓系数确定 K = 4。流失风险客户占 25.2%，其历史购买较多但近半年未再购买，是挽回工作的重点对象。");
+  img(s, "02_客群雷达图.png", 0.6, 1.7, 5.4, 5.1, "客群雷达图", { alignTop: false });
+  const segs = [
+    ["20.1%", "高价值活跃客户", "最近 16 天内购买，累计 13 次", "VIP 维护", C.accent4],
+    ["25.2%", "流失风险客户", "累计约 4 次，但已半年未购买", "召回挽留", C.accent2],
+    ["21.1%", "新客户 / 潜力客户", "近期购买，累计约 3 次", "促进复购", C.accent1],
+    ["33.7%", "沉睡低价值客户", "约 400 天未购买，仅 1 次", "低成本触达", C.accent5],
+  ];
+  segs.forEach(([p, n, d, act, col], i) => {
+    const y = 1.8 + i * 1.22;
+    panel(s, 6.4, y, 6.3, 1.05, `客群${i + 1}_底`);
+    T(s, p, { x: 6.6, y, w: 1.4, h: 1.05, fontSize: 24, bold: true, color: col, valign: "middle", objectName: `客群${i + 1}_占比` });
+    T(s, [{ text: n, options: { bold: true, fontSize: 17, color: C.text2, breakLine: true } }, { text: d, options: { fontSize: 13, color: "4A5A5A" } }],
+      { x: 8.05, y: y + 0.12, w: 3.2, h: 0.85, valign: "middle", objectName: `客群${i + 1}_说明` });
+    T(s, act, { x: 11.2, y, w: 1.35, h: 1.05, fontSize: 14, bold: true, color: col, align: "right", valign: "middle", objectName: `客群${i + 1}_策略` });
+  });
+
+  s = page(S3, "与 GitHub 基线项目的对比",
+    "以开源项目 alifialistu/RFMAnalysis-KMeans 为基线，在同一数据上复现其方法。基线的会员等级中 99.7% 的客户落入同一档；改进方法的 Calinski-Harabasz 指数约为基线的 5 倍。");
+  img(s, "02b_基线vs改进_群人数分布.png", 0.6, 1.7, 12.1, 3.55, "基线对比图");
+  stat(s, 0.6, 5.4, 3.9, "99.7%", "基线“会员等级”：几乎全部客户落入 Bronze", C.accent3, "基线问题");
+  stat(s, 4.7, 5.4, 3.9, "4,998 vs 1,006", "聚类质量 CH 指数：改进方法约为基线 5 倍", C.accent4, "CH指数");
+  stat(s, 8.8, 5.4, 3.9, "3 处缺陷", "未取对数、F 以行数计、肘部法纳入客户编号", C.accent2, "基线缺陷");
+
+  s = page(S3, "英国与巴西：两类平台的用户画像差异显著",
+    "同一方法用于两个平台，结论差异明显。英国以批发型复购客户为主，巴西以一次性零售消费者为主，平台差异远大于巴西各州之间的地区差异。");
+  s.addChart(pres.charts.BAR, [
+    { name: "英国 UCI（批发）", labels: ["复购率", "买过 ≥5 次", "前 10% 用户贡献销售额"], values: [72.4, 36.6, 63.2] },
+    { name: "巴西 Olist（零售）", labels: ["复购率", "买过 ≥5 次", "前 10% 用户贡献销售额"], values: [3.0, 0.02, 38.3] },
+  ], { x: 0.6, y: 1.7, w: 7.4, h: 5.1, barDir: "col", barGrouping: "clustered", chartColors: [H.accent1, H.accent2],
+    showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0\"%\"", valAxisMaxVal: 90, valAxisLabelFormatCode: "0\"%\"",
+    showLegend: true, legendPos: "b", legendFontFace: "+mn-lt", legendFontSize: 12, legendColor: "1F2A2A",
+    showTitle: true, title: "占用户 / 销售额的百分比", ...axis(), objectName: "跨平台对比图" });
+  [["英国：留存导向", "72.4% 的客户发生复购，销售额集中于大客户，运营重点在于维护老客户。", C.accent1],
+    ["巴西：复购导向", "约 97% 的用户仅购买一次，销售额分散，运营重点在于促成第二次购买。", C.accent2],
+    ["地区差异较小", "巴西四个州之间的客群结构差别很小，平台差异远大于地区差异。", C.accent5]].forEach(([t, d, col], i) => {
+    panel(s, 8.3, 1.8 + i * 1.65, 4.4, 1.45, `跨平台${i + 1}_底`);
+    T(s, t, { x: 8.55, y: 1.95 + i * 1.65, w: 4.0, h: 0.4, fontSize: 16, bold: true, color: col, objectName: `跨平台${i + 1}_名` });
+    T(s, d, { x: 8.55, y: 2.38 + i * 1.65, w: 4.0, h: 0.8, fontSize: 13, color: "4A5A5A", objectName: `跨平台${i + 1}_说明` });
+  });
+
+  s = page(S3, "流失预测：模型能够提前识别高风险客户",
+    "随机森林的 ROC-AUC 为 0.862。模型评分最高的 20% 客户中，94.9% 在之后 90 天确实流失。新增特征“复购率”的重要性最高。");
+  stat(s, 0.6, 1.8, 2.85, "0.862", "随机森林 ROC-AUC（XGBoost 0.847）", C.accent1, "AUC");
+  stat(s, 3.65, 1.8, 2.85, "94.9%", "风险最高 20% 客户的实际流失比例（整体 68.0%）", C.accent3, "命中率");
+  bullets(s, [
+    "最重要的特征为新增的“复购率”（活跃月份占比）",
+    "加入 7 个新特征后，随机森林 AUC 由 0.848 提升至 0.862",
+    "XGBoost 基本无变化，新特征的作用需审慎看待",
+  ], 0.6, 3.6, 5.9, 3.0, 15, "流失要点");
+  s.addChart(pres.charts.BAR, [{ name: "重要性", labels: ["复购率", "R", "M", "F", "平均购买间隔", "购买间隔标准差", "商品种类数"],
+    values: [0.296, 0.135, 0.112, 0.090, 0.084, 0.073, 0.068] }],
+  { x: 6.9, y: 1.7, w: 5.8, h: 5.1, barDir: "bar", chartColors: [H.accent1], showValue: true, dataLabelPosition: "outEnd",
+    dataLabelFormatCode: "0.000", catAxisOrientation: "maxMin", valAxisHidden: true, showLegend: false,
+    showTitle: true, title: "特征重要性（两个模型平均）", ...axis(), objectName: "特征重要性图" });
+
+  s = page(S3, "时间规律：英国旺季在 9–11 月，巴西在黑色星期五",
+    "英国客户以批发商为主，于 9 至 11 月集中进货，黑色星期五与圣诞节当周反而没有增长；巴西以普通消费者为主，黑色星期五当天销售额约为前 30 天日均的 6.4 倍。");
+  img(s, "05_节日效应.png", 0.6, 1.7, 12.1, 3.6, "节日效应图");
+  stat(s, 0.6, 5.4, 3.9, "+47% ~ +57%", "英国 9–11 月日均销售额高于全年日均（两年一致）", C.accent2, "英国旺季");
+  stat(s, 4.7, 5.4, 3.9, "≈ 0%", "英国黑五当天几乎无增长；圣诞前两周 −27%", C.accent1, "英国黑五");
+  stat(s, 8.8, 5.4, 3.9, "6.4 倍", "巴西黑五当天销售额 / 前 30 天日均", C.accent3, "巴西黑五");
+
+  s = page(S3, "销量预测与备货预警",
+    "Holt-Winters 的预测误差最低。在 2011 年 45 个时间点的回测中，以去年同期涨幅为依据的预警正确 3 次，优于 Holt-Winters 的 1 次。建议日常补货采用 Holt-Winters，季度备货参考去年同期。");
+  s.addChart(pres.charts.BAR, [{ name: "MAPE", labels: ["Holt-Winters", "SARIMA", "上周同一天"], values: [26.7, 33.9, 33.9] }],
+    { x: 0.6, y: 1.7, w: 5.6, h: 5.0, barDir: "col", chartColors: [H.accent1], showValue: true, dataLabelPosition: "outEnd",
+      dataLabelFormatCode: "0.0\"%\"", valAxisLabelFormatCode: "0\"%\"", valAxisMaxVal: 40, showLegend: false,
+      showTitle: true, title: "预测误差 MAPE（越低越准）", ...axis(), objectName: "MAPE图" });
+  s.addTable([
+    [hdr("预警方法（45 个回测起点）"), hdr("需备货"), hdr("预警正确"), hdr("误报")],
+    ["Holt-Winters 预测", "5", "1", "1"],
+    [{ text: "去年同期涨幅（同比）", options: { bold: true } }, "5", { text: "3", options: { bold: true, color: C.accent4 } }, "1"],
+  ], tableOpt({ x: 6.6, y: 1.85, w: 6.1, colW: [2.9, 1.1, 1.1, 1.0], fontSize: 14, align: "center", rowH: 0.55 }));
+  bullets(s, [
+    "预警规则：预计未来 30 天日均 > 过去 30 天日均 × 1.5 时，提示提前备货",
+    "Holt-Winters 仅捕捉到周内规律，未能提前预警 9 月的销量上升",
+    "建议：日常补货采用 Holt-Winters，季度备货参考去年同期",
+  ], 6.6, 3.85, 6.1, 2.9, 15, "预警要点");
+
+  // ================= 04 工具化与迭代 =================
+  pres.addSection({ title: "工具化与迭代" });
+  s = page(S4, "应用场景：面向店铺不同岗位",
+    "研究成果被整理为运营工具，服务店铺中的不同岗位：管理者查看总览，营销人员按客群制定策略，客服按挽回名单回访，采购人员依据备货预警安排进货。");
+  const roles = [
+    ["FaUserTie", "店铺管理者", "每月例会", "查看总览：客户规模、模型可信度与备货结论", C.text2],
+    ["FaBullhorn", "营销人员", "活动策划前", "按客群制定策略：VIP 专属优惠、流失风险客户召回、新客促进复购", C.accent1],
+    ["FaHeadset", "客服人员", "每周", "按挽回名单开展一对一回访（UCI 示例 960 人，高风险标红）", C.accent3],
+    ["FaBoxesStacked", "采购与仓储", "旺季之前", "参考备货预警：去年同期涨幅与未来 7 天逐日预测", C.accent2],
+  ];
+  roles.forEach(([ic, r, w, d, col], i) => {
+    const x = 0.6 + (i % 2) * 6.15, y = 1.8 + Math.floor(i / 2) * 2.0;
+    panel(s, x, y, 5.95, 1.8, `角色${i + 1}_底`);
+    badge(s, x + 0.3, y + 0.42, 0.95, ic, col, String(i + 1), `角色${i + 1}`);
+    T(s, [{ text: r, options: { bold: true, color: C.text2 } }, { text: "　" + w, options: { fontSize: 13, color: col } }],
+      { x: x + 1.5, y: y + 0.25, w: 4.2, h: 0.45, fontSize: 18, objectName: `角色${i + 1}_名` });
+    T(s, d, { x: x + 1.5, y: y + 0.78, w: 4.2, h: 0.85, fontSize: 14, color: "4A5A5A", objectName: `角色${i + 1}_说明` });
+  });
+  panel(s, 0.6, 5.95, 12.1, 0.8, "新店诊断_底", C.text2);
+  T(s, [{ text: "新店与小店诊断：", options: { bold: true, color: C.accent6 } },
+    { text: "当绝大多数客户仅购买一次时（如巴西 Olist），工具提示运营重点应为提升复购，而非防止流失。" }],
+    { x: 0.9, y: 5.95, w: 11.5, h: 0.8, fontSize: 14, color: C.background1, valign: "middle", objectName: "新店诊断" });
+
+  s = page(S4, "电商运营助手：任何店铺上传订单表即可使用",
+    "工具以网页形式运行于本机：上传订单表，自动识别字段，生成运营看板与 Excel 报表。我们在多家未参与建模的真实店铺上进行了验证，无需修改代码。");
+  img(s, "07_网页版_运营看板.png", 0.6, 1.75, 6.3, 5.0, "网页版运营看板", { frame: true });
+  const shops = [
+    [hdr("店铺（真实数据）"), hdr("客户数"), hdr("流失模型")],
+    ["英国 UCI 礼品批发", "5,860", "AUC 0.771，可用"],
+    ["巴西 Olist 平台", "93,358", "提示：重点提升复购"],
+    ["美国 CDNOW 唱片网店", "23,502", "AUC 0.823，可用"],
+    ["台湾 Ta Feng 超市", "32,266", "AUC 0.735，含年龄画像"],
+    ...(HM ? [["H&M 服装零售", fmtN(HM.customers), `AUC ${HM.auc}，大规模测试`]] : []),
+  ];
+  s.addTable(shops, tableOpt({ x: 7.3, y: 1.8, w: 5.4, colW: [2.0, 1.1, 2.3], rowH: 0.5 }));
+  bullets(s, [
+    "流程：上传订单表 → 自动识别字段 → 运营看板 + Excel 报表",
+    "内容：客群策略、挽回名单、客户查询、备货预警",
+    "模型不可信时自动提示，避免误用名单",
+  ], 7.3, HM ? 5.05 : 4.6, 5.4, 1.8, 14, "工具要点");
+
+  // 迭代过程（两页）
+  const iterRows = (rows) => [
+    [hdr("阶段"), hdr("发现的问题"), hdr("改进措施"), hdr("效果"), hdr("遗留缺陷")],
+    ...rows.map(([a, b, c, d, e]) => [{ text: a, options: { bold: true, color: C.text2 } }, b, c,
+      { text: d, options: { color: C.accent4 } }, { text: e, options: { color: C.accent3 } }]),
+  ];
+  s = page(S4, "迭代过程（一）：方法与数据",
+    "项目以 GitHub 开源半成品为起点，经过多轮“发现问题、改进、再验证”的迭代。前四轮迭代分别解决了聚类方法、数据清洗、通用性和外部验证问题，每轮也保留了尚未解决的缺陷。");
+  s.addTable(iterRows([
+    ["1 基线复现与改进", "R、F、M 分别聚类且未取对数，99.7% 客户落入同一等级；肘部法误纳入客户编号", "对数变换与标准化后三维 K-Means，以轮廓系数选 K", "CH 指数 1,006 → 4,998，客群规模均衡", "仅用 RFM 三维；K-Means 对非球形簇刻画有限"],
+    ["2 数据清洗修正", "时间序列出现异常峰值：被取消的原订单未删除（6,091 行，£612,901）", "取消记录与原订单一一抵消，重算全部结果", "71 个关键数字重新核对，全部一致", "部分退货不删除，仅以退货率特征反映"],
+    ["3 通用化", "字段名、日期与文件格式写死，无法用于其他店铺", "配置化字段映射与自动识别；兼容 GBK、货币符号、无表头等格式", "13 项格式与容错测试全部通过", "使用前需安装 Python 环境"],
+    ["4 外部验证", "仅在课题数据上验证；沉睡客户占多数时“活跃”判定失真", "引入 CDNOW、Ta Feng；“活跃”改为流失窗口内的绝对标准；增加属性画像", "无需改代码即可运行，AUC 0.823 / 0.735", "尚未在中国大陆电商真实订单上验证"],
+  ]), tableOpt({ x: 0.6, y: 1.75, w: 12.1, colW: [1.75, 3.05, 3.0, 2.15, 2.15], rowH: [0.45, 1.15, 1.15, 1.15, 1.15], fontSize: 12.5 }));
+
+  s = page(S4, "迭代过程（二）：可信度、易用性与规模",
+    "后续迭代关注结果可信度、使用门槛与数据规模：增加 A/B 检验工具，先后开发桌面版与网页版界面，并以大规模真实数据检验性能。");
+  s.addTable(iterRows([
+    ["5 结果可信度", "挽回名单的实际效果缺乏检验手段", "开发 A/B 检验工具，以 UCI 历史数据做 A/A 检验", "两组均未干预时 p = 0.236，无误报", "每组 567 人，少于检测 5 个百分点提升所需的 1,383 人"],
+    ["6 桌面版界面", "需编写配置、执行命令，非技术人员难以使用", "桌面图形界面，选择文件后自动识别字段", "四家店铺字段识别全部正确", "布局拥挤，结果只能在 Excel 中查看"],
+    ["7 网页版界面", "桌面界面不直观，缺少可视化", "重构为网页版运营助手：拖入订单表、交互式看板", "浏览器中完成四家店铺全流程，6 项接口测试通过", "仍需本机 Python 环境；暂不支持多人共享"],
+    ...(HM ? [["8 大规模数据", "测试前排查出三处瓶颈：逐行解析日期、客户数超出 Excel 行数上限、全量训练耗时长", "重复值只转换一次；分层抽样 20 万人训练；Excel 保留前 10 万行，完整名单另存 CSV",
+      `${Math.round(HM.seconds / 60)} 分钟完成；原有店铺结果逐行一致`, "大店模型基于抽样训练；H&M 价格为缩放值"]] : []),
+  ]), tableOpt({ x: 0.6, y: 1.75, w: 12.1, colW: [1.75, 3.05, 3.0, 2.15, 2.15], rowH: [0.45, ...Array(HM ? 4 : 3).fill(1.15)], fontSize: 12.5 }));
+
+  s = page(S4, "界面演进：从桌面窗口到网页看板",
+    "同一套分析，最初只能通过命令行运行；第一版桌面窗口实现了功能，但布局拥挤、结果不直观；第二版网页看板提供了拖入文件、自动识别与交互式图表。");
+  T(s, "改进前：桌面窗口", { x: 0.6, y: 1.65, w: 4.9, h: 0.4, fontSize: 16, bold: true, color: "6B7B7B", align: "center", objectName: "改进前标题" });
+  T(s, "改进后：网页版运营看板", { x: 6.1, y: 1.65, w: 6.6, h: 0.4, fontSize: 16, bold: true, color: C.accent4, align: "center", objectName: "改进后标题" });
+  img(s, "06_运营报表工具_双击版.png", 0.6, 2.15, 4.9, 3.6, "改进前_桌面窗口", { frame: true, alignTop: false });
+  img(s, "07_网页版_运营看板.png", 6.1, 2.15, 6.6, 3.6, "改进后_网页看板", { frame: true });
+  s.addShape(pres.shapes.RIGHT_ARROW, { x: 5.62, y: 3.7, w: 0.38, h: 0.42, fill: { color: C.accent2 }, line: { type: "none" }, objectName: "改进箭头" });
+  bullets(s, ["改进前：布局拥挤，风格陈旧，结果只能在 Excel 中查看",
+    "改进后：拖入订单表 → 自动识别字段 → 交互式看板；支持名单检索、客户查询与备货曲线回看"], 0.6, 6.0, 12.1, 0.9, 14, "界面对比要点");
+
+  if (HM) {
+    s = page(S4, `大规模数据验证：${fmtN(HM.rows)} 行真实交易`,
+      `为检验工具在大型店铺上的可用性，我们使用 H&M 公开交易数据进行压力测试。测试前针对大数据排查并改进了三处瓶颈，全部分析约 ${Math.round(HM.seconds / 60)} 分钟完成，原有店铺的结果保持不变。`);
+    stat(s, 0.6, 1.8, 2.85, fmtN(HM.rows), `行交易（${HM.range}）`, C.accent1, "HM行数");
+    stat(s, 3.68, 1.8, 2.85, fmtN(HM.customers), "个客户", C.accent1, "HM客户");
+    stat(s, 6.76, 1.8, 2.85, `${Math.round(HM.seconds / 60)} 分钟`, `完成全部分析，最高内存 ${HM.peak_gb} GB`, C.accent4, "HM耗时");
+    stat(s, 9.84, 1.8, 2.86, String(HM.auc), "流失模型 ROC-AUC", C.accent2, "HMAUC");
+    s.addTable([
+      [hdr("大数据下的瓶颈"), hdr("改进措施")],
+      ["数千万行日期逐条解析，耗时过长", "重复的日期与客户编号只转换一次，再映射回每一行"],
+      ["客户数超出 Excel 单页约 104 万行的上限", "Excel 保留风险最高的 10 万行，完整名单另存 CSV"],
+      ["百万级客户训练随机森林耗时过长", "按流失比例分层抽样 20 万人训练，对全部客户评分"],
+    ], tableOpt({ x: 0.6, y: 3.5, w: 6.5, colW: [2.9, 3.6], fontSize: 13, rowH: 0.62 }));
+    T(s, "注：改动前后，四家原有店铺的分析结果逐行一致；H&M 公布的价格经过缩放，本测试不解读金额。",
+      { x: 0.6, y: 6.15, w: 6.5, h: 0.6, fontSize: 12, color: "6B7B7B", objectName: "大数据说明" });
+    img(s, "09_HM大数据看板.png", 7.45, 3.5, 5.25, 3.0, "HM看板截图", { frame: true, caption: "网页版运营看板：H&M 1,362,281 个客户" });
+  }
+
+  // ================= 05 开源与协作 =================
+  pres.addSection({ title: "开源与协作" });
+  s = page(S5, "GitHub 开源：基于开源，回馈开源",
+    "项目以 GitHub 上的开源半成品为起点，全部代码、数据说明、报告与工具均已在 GitHub 公开。任何人均可下载代码，复现报告中的全部数字。");
+  img(s, "08_GitHub_仓库首页.png", 0.6, 1.75, 7.1, 4.75, "仓库首页截图", { frame: true, caption: "本项目：kaikkkkkktfufif/ecommerce-rfm-churn" });
+  img(s, "08_GitHub_基线半成品项目.png", 8.1, 1.75, 4.6, 2.6, "基线项目截图", { frame: true, caption: "起点：alifialistu/RFMAnalysis-KMeans" });
+  [["FaLockOpen", "公开透明", `公开仓库，${NCOMMIT} 次提交完整记录每次修改`],
+    ["FaRotate", "可复现", "按 src/01–05 依次运行，并由脚本核对 71 个数字"]].forEach(([ic, t, d], i) => {
+    const y = 4.9 + i * 0.85;
+    badge(s, 8.1, y + 0.05, 0.6, ic, i ? C.accent2 : C.accent1, String(i + 1), `开源${i + 1}`);
+    T(s, [{ text: t, options: { bold: true, color: C.text2, breakLine: true } }, { text: d, options: { fontSize: 12, color: "4A5A5A" } }],
+      { x: 8.85, y, w: 3.85, h: 0.75, fontSize: 15, objectName: `开源${i + 1}_说明` });
+  });
+
+  s = page(S5, "人机协作：AI 编程助手与团队的分工",
+    "本项目使用 AI 编程助手 Claude Code 辅助开发。AI 主要承担代码编写、实验运行与文档生成；研究方向、需求与评价标准、问题发现和结果核验由团队负责。");
+  const aiRows = [
+    [hdr("环节"), hdr("AI 编程助手承担的工作"), hdr("团队承担的工作")],
+    ["研究设计", "按既定计划拆分任务", "确定研究问题，解读中期意见，安排优先级"],
+    ["代码实现", "编写清洗、建模、时间序列、通用工具与网页版代码", "提出需求，审阅结果，决定是否采纳修改"],
+    ["数据获取", "检索公开数据，确认获取方式", "确定使用的数据；对外部数据先检验后使用"],
+    ["实验分析", "运行实验、绘图、基线对比与回测", "判断结果合理性，提出“数据时效”“能否用于其他店铺”等问题"],
+    ["质量改进", "按意见修改", "指出界面不直观、演示需真实录屏等问题"],
+    ["报告撰写", "以脚本生成报告与 PPT，自动核对 71 个数字", "确定结构与重点，最终审定"],
+  ];
+  s.addTable(aiRows, tableOpt({ x: 0.6, y: 1.75, w: 12.1, colW: [1.6, 5.0, 5.5], rowH: 0.66, fontSize: 14 }));
+
+  s = page(S5, "研究心得",
+    "回顾整个探索过程，我们总结了五点心得：问题来自真实使用场景；研究应按正确、通用、易用的顺序推进；模型评价要兼顾可信度；外部数据需先核验；AI 能提高效率，但方向与核验须由研究者负责。");
+  const lessons = [
+    ["FaMagnifyingGlass", "问题来自真实使用", "清洗缺陷由时间序列异常峰值暴露，客群命名问题在外部店铺验证中发现；仅审阅代码难以发现。", C.accent1],
+    ["FaStairs", "先正确，再通用，后易用", "方法 → 工具 → 界面，每一阶段以前一阶段通过真实数据检验为前提。", C.accent2],
+    ["FaScaleBalanced", "兼顾准确性与可信度", "除 AUC 外，还进行了历史回测、A/A 检验，并在模型不可信时给出提示。", C.accent4],
+    ["FaShieldHalved", "外部数据先核验", "一份看似合适的“中国电商数据”经检验为生成数据；真实数据获取受限时，应如实说明并寻找替代。", C.accent3],
+    ["FaRobot", "AI 提效，人负责判断", "AI 显著缩短了开发时间；但方向、标准与核验必须由研究者负责，AI 生成的结果同样需要核对。", C.text2],
+  ];
+  lessons.forEach(([ic, t, d, col], i) => {
+    const big = i < 2, x = big ? 0.6 + i * 6.15 : 0.6 + (i - 2) * 4.1, y = big ? 1.75 : 4.3;
+    const w = big ? 5.95 : 3.85, h = big ? 2.3 : 2.4;
+    panel(s, x, y, w, h, `心得${i + 1}_底`);
+    badge(s, x + 0.3, y + 0.3, 0.7, ic, col, String(i + 1), `心得${i + 1}`);
+    T(s, t, { x: x + 1.2, y: y + 0.38, w: w - 1.45, h: 0.5, fontSize: 17, bold: true, color: C.text2, objectName: `心得${i + 1}_名` });
+    T(s, d, { x: x + 0.3, y: y + 1.15, w: w - 0.6, h: h - 1.3, fontSize: 13.5, color: "4A5A5A", objectName: `心得${i + 1}_说明` });
+  });
+
+  // ================= 06 总结 =================
+  pres.addSection({ title: "总结" });
+  s = pres.addSlide({ masterName: "DARK_CONTENT", sectionTitle: "总结" });
+  T(s, S6, { x: 0.6, y: 0.32, w: 8, h: 0.32, fontSize: 13, bold: true, color: C.accent6, charSpacing: 2, objectName: "栏目" });
+  s.addText("结论与局限", { placeholder: "title" });
+  const endCards = [
+    ["主要结论", ["英国客户可分为 4 个客群，聚类质量约为基线的 5 倍", "英国与巴西复购率分别为 72.4% 与 3.0%，平台差异显著",
+      "随机森林流失预测 ROC-AUC 为 0.862", "英国旺季为 9–11 月，巴西高峰在黑色星期五",
+      HM ? "运营工具已在五家真实店铺验证，可处理 3,000 万行以上数据" : "运营工具已在四家真实店铺验证"], C.accent2],
+    ["局限与改进方向", ["UCI 数据年代较早，客户以批发商为主", "尚未在中国大陆电商平台的真实订单上验证", "挽回名单效果需在真实店铺开展 A/B 测试",
+      "工具运行需本机 Python 环境"], C.accent5],
+  ];
+  endCards.forEach(([t, items, col], i) => {
+    const x = 0.6 + i * 6.15;
+    panel(s, x, 1.8, 5.95, 4.55, `结尾卡${i + 1}`, C.background1);
+    T(s, t, { x: x + 0.4, y: 2.05, w: 5.2, h: 0.5, fontSize: 20, bold: true, color: i ? "4A5A5A" : C.accent2, objectName: `结尾卡${i + 1}_标题` });
+    bullets(s, items, x + 0.4, 2.75, 5.2, 3.45, 15, `结尾卡${i + 1}_内容`);
+  });
+  T(s, "代码与报告：github.com/kaikkkkkktfufif/ecommerce-rfm-churn", { x: 0.6, y: 6.6, w: 12.1, h: 0.4, fontSize: 14,
+    color: C.accent5, objectName: "结尾仓库" });
+  s.addNotes("总结：客群分群回答了客户由哪些群体构成，流失模型识别了可能流失的客户，时间序列分析给出了备货时机。成果已整理为可供店铺使用的开源工具。");
+
+  s = pres.addSlide({ masterName: "COVER", sectionTitle: "总结" });
+  T(s, "谢谢！", { x: 0.7, y: 2.3, w: 11.9, h: 1.3, fontSize: 54, bold: true, color: C.background1, objectName: "致谢" });
+  T(s, "敬请各位老师和同学批评指正", { x: 0.7, y: 3.7, w: 11.9, h: 0.6, fontSize: 22, color: C.background2, objectName: "致谢副" });
+  T(s, "github.com/kaikkkkkktfufif/ecommerce-rfm-churn", { x: 0.7, y: 5.4, w: 11.9, h: 0.4, fontSize: 15, color: C.accent6, objectName: "致谢仓库" });
+
   await pres.writeFile({ fileName: OUT });
   if (APPLY_THEME) {
     const { applyTheme } = require(APPLY_THEME);
     await applyTheme(OUT, THEME);
   }
-  console.log("已生成：" + OUT);
+  console.log("已生成：" + OUT + `（${pres.slides.length} 页，图标 ${Object.keys(ICONS).length} 个）`);
+}
+
+(async () => {
+  await loadIcons(["FaArrowTrendUp", "FaBullseye", "FaUserMinus", "FaDatabase", "FaFlask", "FaChartLine", "FaBroom", "FaLayerGroup",
+    "FaUserClock", "FaUserTie", "FaBullhorn", "FaHeadset", "FaBoxesStacked", "FaLockOpen", "FaRotate", "FaMagnifyingGlass", "FaStairs",
+    "FaScaleBalanced", "FaShieldHalved", "FaRobot"]);
+  await build();
 })();

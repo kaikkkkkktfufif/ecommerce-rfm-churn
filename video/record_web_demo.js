@@ -1,0 +1,164 @@
+// 在本机真实运行网页版“电商运营助手”并录屏（Playwright 只录浏览器页面，不会录到桌面上的其他窗口）。
+// 由 video/make_web_demo.py 调用：先启动 tool/web_app.py，再运行本脚本。
+// 环境变量：PW_CORE = playwright-core 所在目录；APP = 网页版地址；OUTDIR = 录像输出目录；PYTHON = Python 解释器
+// 输出：OUTDIR 下每段一个 .webm，以及 marks.json（每段里各个时间点，单位秒，用于剪辑和配音对齐）
+const path = require("path");
+const fs = require("fs");
+const { execFileSync } = require("child_process");
+const { chromium } = require(process.env.PW_CORE);
+
+const APP = process.env.APP || "http://127.0.0.1:8791";
+const OUTDIR = process.env.OUTDIR;
+const ROOT = path.resolve(__dirname, "..");
+const WEB = path.join(ROOT, "video", "_web");
+const SIZE = { width: 1440, height: 900 };
+const marks = {};
+
+// 画面上显示一个橙色圆点代表鼠标（录像本身不带鼠标）
+const CURSOR = () => {
+  window.addEventListener("DOMContentLoaded", () => {
+    const c = document.createElement("div");
+    Object.assign(c.style, { position: "fixed", width: "24px", height: "24px", borderRadius: "50%", background: "rgba(232,131,58,.45)",
+      border: "2px solid #E8833A", zIndex: 2147483647, pointerEvents: "none", left: "-60px", top: "-60px",
+      transform: "translate(-50%,-50%)", transition: "transform .12s" });
+    document.body.appendChild(c);
+    addEventListener("mousemove", (e) => { c.style.left = e.clientX + "px"; c.style.top = e.clientY + "px"; }, true);
+    addEventListener("mousedown", () => (c.style.transform = "translate(-50%,-50%) scale(.6)"), true);
+    addEventListener("mouseup", () => (c.style.transform = "translate(-50%,-50%)"), true);
+  });
+};
+
+async function segment(browser, name, fn) {
+  const ctx = await browser.newContext({ viewport: SIZE, recordVideo: { dir: OUTDIR, size: SIZE }, acceptDownloads: true });
+  await ctx.addInitScript(CURSOR);
+  const page = await ctx.newPage();
+  const t0 = Date.now();
+  const m = (k) => { marks[name][k] = (Date.now() - t0) / 1000; };
+  marks[name] = {};
+  const wait = (s) => page.waitForTimeout(s * 1000);
+  const point = async (loc) => {
+    await loc.scrollIntoViewIfNeeded();
+    const b = await loc.boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 25 });
+    await wait(0.35);
+  };
+  const click = async (loc) => { await point(loc); await loc.click(); };
+  const scrollTo = async (sel, s = 1.2) => {
+    await page.evaluate((q) => document.querySelector(q).scrollIntoView({ behavior: "smooth", block: "start" }), sel);
+    await wait(s);
+  };
+  try {
+    await fn({ page, m, wait, point, click, scrollTo });
+  } finally {
+    m("end");
+    const v = page.video();
+    await ctx.close();
+    fs.renameSync(await v.path(), path.join(OUTDIR, name + ".webm"));
+  }
+}
+
+(async () => {
+  fs.mkdirSync(OUTDIR, { recursive: true });
+  const browser = await chromium.launch();
+
+  // 1 原始数据
+  await segment(browser, "raw", async ({ page, m, wait, point }) => {
+    await page.goto("file:///" + path.join(WEB, "raw.html").replace(/\\/g, "/"));
+    await wait(1.5);
+    await point(page.locator("tr.bad").first());
+    await wait(2);
+    await point(page.locator("tr.miss").first());
+    await wait(2);
+  });
+
+  // 2 导入、分析、看板、导出（英国 UCI 示例）
+  await segment(browser, "uci", async ({ page, m, wait, point, click, scrollTo }) => {
+    await page.goto(APP);
+    await page.waitForSelector(".ex");
+    await wait(1.5);
+    await point(page.locator("#drop"));
+    await wait(1.5);
+    await click(page.locator(".ex", { hasText: "英国" }));
+    await page.waitForSelector("#v2 #prev tr", { state: "visible" });
+    m("mapping");
+    await wait(1.5);
+    await point(page.locator("#prev"));
+    await wait(2);
+    await point(page.locator("#map"));
+    await wait(2.5);
+    await click(page.locator("#run"));
+    m("run");
+    await page.waitForSelector("#v3 #kpis", { state: "visible", timeout: 300000 });
+    m("dash");
+    await wait(2.5);
+    await point(page.locator("#kpis"));
+    await wait(2);
+    await scrollTo("#segs");
+    await point(page.locator("#segs"));
+    await wait(2.5);
+    await scrollTo("#rSearch");
+    m("rescue");
+    await click(page.locator("#rRisk"));
+    await page.locator("#rRisk").selectOption({ index: 1 }).catch(() => {});
+    await wait(1.5);
+    await click(page.locator("#rTable tr[data-id]").first());
+    await wait(2.5);
+    await point(page.locator("#cbox"));
+    await wait(2.5);
+    await scrollTo("#sDate");
+    m("stock");
+    await click(page.locator("#sDate"));
+    await page.locator("#sDate").fill("2011-09-05");
+    await click(page.getByRole("button", { name: "按这一天预测" }));
+    await wait(3);
+    await point(page.locator("#cStock"));
+    await wait(2.5);
+    await scrollTo("#mInfo");
+    await point(page.locator("#mInfo"));
+    await wait(2.5);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+    await wait(1.2);
+    m("download");
+    const [dl] = await Promise.all([page.waitForEvent("download"), click(page.locator("#dl"))]);
+    const saved = path.join(OUTDIR, "uci_报表.xlsx");
+    await dl.saveAs(saved);
+    execFileSync(process.env.PYTHON, ["-W", "ignore", path.join(ROOT, "video", "web_pages.py"), "excel", saved]);
+    await wait(1);
+    await page.goto("file:///" + path.join(WEB, "excel.html").replace(/\\/g, "/"));
+    m("excel");
+    await wait(1.5);
+    await point(page.locator("table").first());
+    await wait(2.5);
+    await point(page.locator("table").nth(1));
+    await wait(3);
+  });
+
+  // 3 大数据：H&M 3,000 多万行
+  await segment(browser, "hm", async ({ page, m, wait, point, click, scrollTo }) => {
+    await page.goto(APP);
+    await page.waitForSelector(".ex");
+    await wait(1);
+    await click(page.locator(".ex", { hasText: "H&M" }));
+    await page.waitForSelector("#v2 #prev tr", { state: "visible", timeout: 120000 });
+    m("mapping");
+    await wait(1.5);
+    await point(page.locator("#map"));
+    await wait(2);
+    await click(page.locator("#run"));
+    m("run");
+    await page.waitForSelector("#v3 #kpis", { state: "visible", timeout: 1800000 });
+    m("dash");
+    await wait(2.5);
+    await point(page.locator("#kpis"));
+    await wait(2.5);
+    await scrollTo("#segs");
+    await wait(2.5);
+    await scrollTo("#mInfo");
+    await point(page.locator("#mInfo"));
+    await wait(3);
+  });
+
+  await browser.close();
+  fs.writeFileSync(path.join(OUTDIR, "marks.json"), JSON.stringify(marks, null, 2));
+  console.log(JSON.stringify(marks));
+})().catch((e) => { console.error(e); process.exit(1); });

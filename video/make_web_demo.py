@@ -1,0 +1,174 @@
+"""生成网页版演示视频 video/电商运营助手_完整演示.mp4：本机真实运行 + 录屏 + 中文配音 + 字幕 + 剪辑。
+
+流程：
+1. 生成原始订单表页面（video/web_pages.py raw）
+2. 启动 tool/web_app.py（端口 8791），用 Playwright 打开真实浏览器操作并录屏（video/record_web_demo.js）：
+   原始数据 → 选择英国 UCI 示例 → 自动识别字段 → 开始分析 → 运营看板 → 下载 Excel → H&M 3,000 多万行大数据
+3. Windows 自带中文语音（Microsoft Huihui）逐句配音，字幕按句显示
+4. ffmpeg 按录屏里记下的时间点剪辑：H&M 分析的等待时间剪掉，用一张说明卡片代替
+需要：Node.js + playwright-core（环境变量 PW_CORE）与 Chromium；ffmpeg（环境变量 FFMPEG 或 imageio-ffmpeg）。
+运行：python video/make_web_demo.py
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+import wave
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent.parent
+WORK = BASE / "video" / "_web_build"
+REC = WORK / "rec"
+OUT = BASE / "video" / "电商运营助手_完整演示.mp4"
+PORT = 8791
+PY = sys.executable
+
+
+def ffmpeg() -> str:
+    if os.environ.get("FFMPEG"):
+        return os.environ["FFMPEG"]
+    import imageio_ffmpeg
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
+def tts_all(items: list[tuple[str, Path]]) -> None:
+    """一次调用 PowerShell，把每句话转成 wav（Microsoft Huihui）。"""
+    lst = WORK / "tts.json"
+    lst.write_text(json.dumps([[t, str(p)] for t, p in items], ensure_ascii=False), encoding="utf-8")
+    ps = ("Add-Type -AssemblyName System.Speech;$s=New-Object System.Speech.Synthesis.SpeechSynthesizer;"
+          "$s.SelectVoice('Microsoft Huihui Desktop');$s.Rate=0;"
+          f"$j=Get-Content -Raw -Encoding UTF8 '{lst}' | ConvertFrom-Json;"
+          "foreach($x in $j){$s.SetOutputToWaveFile($x[1]);$s.Speak($x[0]);$s.SetOutputToNull()}")
+    subprocess.run([os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoProfile", "-Command", ps], check=True)
+
+
+def wav_len(p: Path) -> float:
+    with wave.open(str(p)) as w:
+        return w.getnframes() / w.getframerate()
+
+
+def start_server():
+    env = {**os.environ, "SHOP_WEB_PORT": str(PORT)}
+    srv = subprocess.Popen([PY, "-W", "ignore", str(BASE / "tool" / "web_app.py"), "--no-browser"], cwd=BASE, env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(100):
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{PORT}/api/examples", timeout=5)
+            return srv
+        except Exception:
+            time.sleep(0.5)
+    srv.terminate()
+    sys.exit("网页版没有启动")
+
+
+def record():
+    REC.mkdir(parents=True, exist_ok=True)
+    subprocess.run([PY, "-W", "ignore", str(BASE / "video" / "web_pages.py"), "raw"], check=True)
+    srv = start_server()
+    try:
+        env = {**os.environ, "APP": f"http://127.0.0.1:{PORT}", "OUTDIR": str(REC), "PYTHON": PY}
+        subprocess.run(["node", str(BASE / "video" / "record_web_demo.js")], env=env, check=True)
+    finally:
+        srv.terminate()
+
+
+def compose():
+    marks = json.loads((REC / "marks.json").read_text(encoding="utf-8"))
+    hm = json.loads((BASE / "outputs" / "tables" / "hm_scale_test.json").read_text(encoding="utf-8"))
+    wait_min = round((marks["hm"]["dash"] - marks["hm"]["run"]) / 60)
+    cards = WORK / "cards"
+    cards.mkdir(parents=True, exist_ok=True)
+    card = lambda name, t, s: (subprocess.run([PY, str(BASE / "video" / "web_pages.py"), "card", str(cards / name), t, s], check=True), cards / name)[1]
+    intro = card("intro.png", "电商运营助手 · 完整演示", "从原始订单表到客群、流失预警与备货建议（本机真实运行）")
+    ff = card("ff.png", f"分析运行中（实际约 {wait_min} 分钟）", f"{hm['rows']:,} 行 · {hm['customers']:,} 个客户 · 以下已快进")
+    outro = card("outro.png", "谢谢观看", "代码与报告：github.com/kaikkkkkktfufif/ecommerce-rfm-churn")
+
+    # 每段：(画面, 起, 止, 句子)；句子可以是 (字幕, 朗读文字)
+    U, M = marks["uci"], marks["hm"]
+    pieces = [
+        (intro, 0, 0, ["本视频演示我们开发的电商运营助手。", "从店铺导出的原始订单表开始，到客户分群、流失预警和备货建议。", "全部内容均在本机真实运行并录制。"]),
+        ("raw", 0, marks["raw"]["end"], ["这是英国礼品批发店后台导出的原始订单表，约一百零七万行。", "每一行是一件商品的购买记录。",
+                                         "红色是以 C 开头的取消订单，黄色是缺失客户编号的记录。", "这些数据若不经处理，会导致错误的结论。"]),
+        ("uci", 0, U["dash"], ["打开电商运营助手。第一步，拖入订单表，或选择真实店铺示例。", "这里选择英国礼品批发店。",
+                                "第二步，程序按列名自动识别客户编号、下单时间和金额等字段。", "确认无误后，点击开始分析。"]),
+        ("uci", U["dash"], U["rescue"], ["几秒钟后得到运营看板。", ("顶部是关键指标：5,860 个客户，自动分为 4 个客群，960 位客户值得挽回。", "顶部是关键指标：5860 个客户，自动分为 4 个客群，960 位客户值得挽回。"),
+                                         "下方是各客群的规模与对应的营销策略。"]),
+        ("uci", U["rescue"], U["stock"], ["挽回名单可以搜索、按风险筛选，点击客户即可查看流失概率和跟进建议。"]),
+        ("uci", U["stock"], U["download"], ["备货预警可以选择过去的某一天，检验当时的预警是否准确。", "最后是流失模型的可信度说明。"]),
+        ("uci", U["download"], U["end"], ["点击下载，得到完整的 Excel 运营报表。", "报表包括总览、客群概览、挽回名单、客户明细和备货预警等七页。",
+                                          "客服与采购人员可以直接按表开展工作。"]),
+        ("hm", 0, M["run"] + 3, [("为检验大型店铺能否使用，我们导入 H&M 约 3,179 万行真实交易数据。", "为检验大型店铺能否使用，我们导入 H 和 M 约三千一百七十九万行真实交易数据。"),
+                                 "程序同样自动识别字段，然后开始分析。"]),
+        (ff, 0, 0, [(f"实际运行约 {wait_min} 分钟，视频中已快进。", f"实际运行约 {wait_min} 分钟，视频中已快进。")]),
+        ("hm", M["dash"] - 0.5, M["end"], [(f"分析完成：{hm['customers'] / 1e4:.0f} 万个客户，分为 {hm['k']} 个客群，流失模型 AUC 为 {hm['auc']}。",
+                                             f"分析完成：{hm['customers'] / 1e4:.0f} 万个客户，分为 {hm['k']} 个客群，流失模型 A U C 为 {hm['auc']}。"),
+                                            "说明工具在数千万行的数据上同样可以使用。"]),
+        (outro, 0, 0, ["以上是电商运营助手从导入数据到得出结论的完整流程。", "全部代码已在 GitHub 开源。谢谢观看。"]),
+    ]
+
+    # 配音
+    items, plan = [], []
+    for i, (_, _, _, sents) in enumerate(pieces):
+        lines = []
+        for j, sent in enumerate(sents):
+            sub, say = sent if isinstance(sent, tuple) else (sent, sent)
+            w = WORK / "tts" / f"{i:02d}_{j}.wav"
+            w.parent.mkdir(parents=True, exist_ok=True)
+            items.append((say, w))
+            lines.append((sub, w))
+        plan.append(lines)
+    tts_all(items)
+
+    ff_exe = ffmpeg()
+    parts = []
+    for i, ((src, a, b, _), lines) in enumerate(zip(pieces, plan)):
+        gap = 0.3
+        subs, t = [], 0.4
+        for k, (sub, w) in enumerate(lines):
+            d = wav_len(w)
+            png = WORK / "subs" / f"{i:02d}_{k}.png"
+            png.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run([PY, str(BASE / "video" / "web_pages.py"), "sub", str(png), sub], check=True)
+            subs.append((png, t, t + d, w))
+            t += d + gap
+        audio_len = t
+        vid_len = (b - a) if isinstance(src, str) else 0
+        dur = max(vid_len, audio_len + 0.6)
+        cmd = [ff_exe, "-y", "-loglevel", "error"]
+        if isinstance(src, str):
+            cmd += ["-ss", f"{a:.2f}", "-to", f"{b:.2f}", "-i", str(REC / f"{src}.webm")]
+        else:
+            cmd += ["-loop", "1", "-t", f"{dur:.2f}", "-i", str(src)]
+        for png, *_ in subs:
+            cmd += ["-i", str(png)]
+        for *_, w in subs:
+            cmd += ["-i", str(w)]
+        n = len(subs)
+        fl = [f"[0:v]fps=30,scale=1440:900,setsar=1,tpad=stop_mode=clone:stop_duration={dur:.2f},trim=0:{dur:.2f}[v0]"]
+        for k, (_, s0, s1, _) in enumerate(subs):
+            fl.append(f"[v{k}][{k + 1}:v]overlay=0:770:enable='between(t,{s0:.2f},{s1:.2f})'[v{k + 1}]")
+        for k, (_, s0, _, _) in enumerate(subs):
+            ms = int(s0 * 1000)
+            fl.append(f"[{n + k + 1}:a]aresample=48000,adelay={ms}|{ms}[a{k}]")
+        fl.append("".join(f"[a{k}]" for k in range(n)) + f"amix=inputs={n}:normalize=0,apad,atrim=0:{dur:.2f}[aout]")
+        part = WORK / f"part_{i:02d}.mp4"
+        cmd += ["-filter_complex", ";".join(fl), "-map", f"[v{n}]", "-map", "[aout]", "-c:v", "libx264", "-preset", "medium",
+                "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2", str(part)]
+        subprocess.run(cmd, check=True)
+        parts.append(part)
+        print(f"第 {i + 1} 段：{dur:.1f} 秒")
+    lst = WORK / "parts.txt"
+    lst.write_text("".join(f"file '{p.as_posix()}'\n" for p in parts), encoding="utf-8")
+    subprocess.run([ff_exe, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy",
+                    "-movflags", "+faststart", str(OUT)], check=True)
+    print("完成：", OUT)
+
+
+if __name__ == "__main__":
+    WORK.mkdir(parents=True, exist_ok=True)
+    if "--compose-only" not in sys.argv:
+        record()
+    compose()
