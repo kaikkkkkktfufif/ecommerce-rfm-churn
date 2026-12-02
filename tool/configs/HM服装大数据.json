@@ -1,0 +1,15 @@
+{
+  "shop_name": "H&M 服装（3,179 万行大数据）",
+  "data": "data/raw/hm/hm_orders.csv",
+  "columns": {
+    "customer_id": "会员号",
+    "date": "下单日期",
+    "amount": "成交价",
+    "product": "商品编号",
+    "region": "渠道"
+  },
+  "profile_columns": ["年龄段"],
+  "currency": "",
+  "churn_days": 90,
+  "output": "tool/output/HM服装大数据_运营报表.xlsx"
+}

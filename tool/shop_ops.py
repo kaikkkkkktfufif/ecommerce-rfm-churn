@@ -31,6 +31,8 @@ warnings.filterwarnings("ignore")
 BASE = Path(__file__).resolve().parent.parent
 SEED = 42
 ALERT = 1.5
+TRAIN_MAX = 200_000   # 客户太多时，流失模型随机抽这么多人训练（大店也能几分钟出结果）
+EXCEL_MAX = 100_000   # Excel 里每页最多放这么多行（Excel 上限约 104 万行），完整名单另存 CSV
 
 PLAN = {
     "高价值活跃客户": "VIP 维护：专属折扣、新品优先、生日礼",
@@ -41,10 +43,23 @@ PLAN = {
 
 
 # ---------------- 1. 读数据 ----------------
+def by_unique(s: pd.Series, f) -> pd.Series:
+    """大表提速：日期、客户编号这类列重复值很多，只转换不同的值，再映射回每一行。
+    结果和直接转换完全一样；几千万行时从几十分钟降到几秒。"""
+    codes, uniq = pd.factorize(s)
+    if len(s) < 100_000 or len(uniq) == 0 or len(uniq) > len(s) // 2:
+        return f(s)
+    v = f(pd.Series(uniq))
+    out = pd.Series(v.to_numpy()[np.maximum(codes, 0)], index=s.index)
+    return out.where(codes >= 0) if (codes < 0).any() else out
+
+
 def to_number(s: pd.Series) -> pd.Series:
     """金额/数量转数字：兼容“¥1,234.50”“1 234”“-12”等后台导出格式。"""
     if pd.api.types.is_numeric_dtype(s):
         return s.astype(float)
+    if len(s) >= 100_000:
+        return by_unique(s, to_number)
     t = s.astype(str).str.strip()
     neg = t.str.startswith("(") & t.str.endswith(")")  # 会计格式 (123) 表示负数
     num = pd.to_numeric(t.str.replace(r"[^\d.\-]", "", regex=True), errors="coerce")
@@ -54,11 +69,21 @@ def to_number(s: pd.Series) -> pd.Series:
 def to_date(s: pd.Series, fmt: str | None = None) -> pd.Series:
     """日期转换：可在配置里写 date_format；8 位数字（如 19970101）自动按年月日解析，
     否则 pandas 会把它当成时间戳，变成 1970 年。"""
+    if len(s) >= 100_000:
+        return by_unique(s, lambda u: to_date(u, fmt)).astype("datetime64[ns]")
     if fmt:
         return pd.to_datetime(s.astype(str).str.strip(), format=fmt, errors="coerce")
     if pd.api.types.is_numeric_dtype(s) and s.dropna().between(19000101, 21001231).all():
         return pd.to_datetime(s.astype("Int64").astype(str), format="%Y%m%d", errors="coerce")
     return pd.to_datetime(s, errors="coerce", format="mixed")
+
+
+def most_common(df: pd.DataFrame, key: str, col: str) -> pd.Series:
+    """每个客户最常出现的值（如地区、年龄段）；并列时取排序靠前的，和 Series.mode() 一致。
+    用分组计数代替逐个客户算众数，百万客户也只要几秒。"""
+    n = df.groupby([key, col]).size().rename("n").reset_index()
+    n = n.sort_values([key, "n", col], ascending=[True, False, True]).drop_duplicates(key)
+    return n.set_index(key)[col]
 
 
 def load(cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -84,7 +109,7 @@ def load(cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     if missing:
         sys.exit(f"配置有误：缺少或找不到这些列 {missing}。表里的列有：{list(df.columns)}")
     out = pd.DataFrame({
-        "cust": df[c["customer_id"]].astype(str).str.strip().str.replace(r"\.0$", "", regex=True),
+        "cust": by_unique(df[c["customer_id"]], lambda u: u.astype(str).str.strip().str.replace(r"\.0$", "", regex=True)),
         "date": to_date(df[c["date"]], cfg.get("date_format")),
     })
     if "amount" in c:
@@ -107,7 +132,8 @@ def load(cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     if lost:
         sys.exit(f"配置有误：profile_columns 里的列找不到 {lost}。表里的列有：{list(df.columns)}")
     for a in attrs:
-        out["attr:" + a] = df[a].astype(str).str.strip().replace({"nan": "未知", "": "未知", "None": "未知"}).fillna("未知")
+        out["attr:" + a] = by_unique(df[a], lambda u: u.astype(str).str.strip()).replace(
+            {"nan": "未知", "": "未知", "None": "未知"}).fillna("未知")
     out = out.dropna(subset=["cust", "date", "amount"])
     out = out[out["cust"].ne("") & out["cust"].ne("nan")].drop_duplicates()
     returns = out[out["amount"] < 0]
@@ -126,8 +152,8 @@ def to_orders(sales: pd.DataFrame) -> pd.DataFrame:
 # ---------------- 2. 客户分群 ----------------
 def segment(orders: pd.DataFrame, today: pd.Timestamp, horizon: int = 90) -> tuple[pd.DataFrame, pd.DataFrame, int]:
     g = orders.groupby("cust")
-    rfm = pd.DataFrame({"R": (today - g["day"].max()).dt.days, "F": g.size(), "M": g["amount"].sum(),
-                        "地区": g["region"].agg(lambda s: s.mode().iat[0] if len(s.mode()) else "")})
+    rfm = pd.DataFrame({"R": (today - g["day"].max()).dt.days, "F": g.size(), "M": g["amount"].sum()})
+    rfm["地区"] = most_common(orders, "cust", "region").reindex(rfm.index).fillna("")
     X = StandardScaler().fit_transform(np.log1p(rfm[["R", "F", "M"]]))
     best = None
     for k in range(3, 7):
@@ -173,7 +199,7 @@ def features(orders: pd.DataFrame, returns: pd.DataFrame, sales: pd.DataFrame, r
     X["平均购买间隔"] = gs.mean().fillna((ref - first).dt.days)
     X["购买间隔标准差"] = gs.std().fillna(0)
     months = o.assign(m=o["day"].dt.to_period("M")).groupby("cust")["m"].nunique()
-    span = (ref.to_period("M") - first.dt.to_period("M")).apply(lambda p: p.n) + 1
+    span = (ref.year * 12 + ref.month) - (first.dt.year * 12 + first.dt.month) + 1  # 从第一次购买到截止日跨几个月
     X["复购率"] = months / span
     o2 = o.assign(rank=g.cumcount(), n=g["amount"].transform("size"))
     late = o2[o2["rank"] >= o2["n"] - o2["n"] // 2].groupby("cust")["amount"].mean()
@@ -198,6 +224,9 @@ def churn(orders, returns, sales, today, horizon):
     if len(hist) < 100 or y.sum() < 20 or (1 - y).sum() < 20:
         info["说明"] = "历史数据太少或几乎没有流失/留存样本，无法训练流失模型"
         return None, info, None
+    if len(hist) > TRAIN_MAX:  # 大店：按流失比例分层抽样训练，打分仍然给所有客户
+        hist, _, y, _ = train_test_split(hist, y, train_size=TRAIN_MAX, stratify=y, random_state=SEED)
+        info["说明"] = f"客户较多，随机抽 {TRAIN_MAX:,} 人训练模型（按流失比例抽），所有客户都会打分"
     Xtr, Xte, ytr, yte = train_test_split(hist, y, test_size=0.2, stratify=y, random_state=SEED)
     mk = lambda: RandomForestClassifier(n_estimators=300, min_samples_leaf=5, class_weight="balanced",
                                         random_state=SEED, n_jobs=-1)
@@ -350,11 +379,20 @@ def run(cfg: dict, keep: dict | None = None) -> Path:
         ("备货结论", st.get("结论")),
         ("怎么用", "看“挽回名单”安排客服回访；看“客群概览”定营销策略；看“备货预警”定进货量"),
     ], columns=["项目", "内容"])
+    # 大店：Excel 每页最多约 104 万行，而且几十万行也很难打开；超过 EXCEL_MAX 行时 Excel 只放风险最高的部分，完整名单另存 CSV
+    big = {}
+    for name, df in (("客户明细", detail), ("挽回名单", rescue)):
+        if len(df) > EXCEL_MAX:
+            f = out.with_name(f"{out.stem}_{name}.csv")
+            f.parent.mkdir(parents=True, exist_ok=True)
+            df.to_csv(f, index=False, encoding="utf-8-sig")
+            big[name] = df.head(EXCEL_MAX)
+            summary.loc[len(summary)] = (f"{name}（完整）", f"共 {len(df):,} 行，Excel 里只放前 {EXCEL_MAX:,} 行；完整的在 {f.name}")
     sheets = {
         "总览": summary,
         "客群概览": prof.reset_index().rename(columns={"群号": "客群", "M中位数": f"M中位数{cur}"}).round(2),
-        "挽回名单": rescue,
-        "客户明细": detail,
+        "挽回名单": big.get("挽回名单", rescue),
+        "客户明细": big.get("客户明细", detail),
         "备货预警": pd.DataFrame(list(st.items()), columns=["项目", "内容"]),
     }
     if fc is not None:
@@ -364,8 +402,8 @@ def run(cfg: dict, keep: dict | None = None) -> Path:
                                     pd.DataFrame({"项目": "特征重要性：" + imp.index, "内容": imp.round(3).values})])
     # 客群画像：每个客群里各属性（如年龄段）的占比 %
     for col in [c for c in orders.columns if c.startswith("attr:")]:
-        per_cust = orders.groupby("cust")[col].agg(lambda s: s.mode().iat[0] if len(s.mode()) else "未知")
-        tab = pd.crosstab(rfm["客群"], per_cust.reindex(rfm.index), normalize="index") * 100
+        per_cust = most_common(orders, "cust", col).reindex(rfm.index).fillna("未知")
+        tab = pd.crosstab(rfm["客群"], per_cust, normalize="index") * 100
         tab = tab.reindex(prof.index).round(1)
         tab.index.name, tab.columns.name = "客群", None
         tab.insert(0, "人数", prof["人数"])

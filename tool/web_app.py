@@ -227,7 +227,13 @@ class Handler(BaseHTTPRequestHandler):
                 n = int(self.headers.get("Content-Length", 0))
                 UPLOAD.mkdir(parents=True, exist_ok=True)
                 p = UPLOAD / name
-                p.write_bytes(self.rfile.read(n))
+                with open(p, "wb") as f:  # 分块写盘：几 GB 的订单表也不会一次读进内存
+                    while n > 0:
+                        b = self.rfile.read(min(n, 8 << 20))
+                        if not b:
+                            break
+                        f.write(b)
+                        n -= len(b)
                 return self.js(describe(p, sniff_sep(p)))
             if u.path == "/api/preview":
                 b = self.body()
