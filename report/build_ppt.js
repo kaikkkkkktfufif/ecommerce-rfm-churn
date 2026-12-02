@@ -82,6 +82,37 @@ function bullets(slide, items, x, y, w, h, size = 16, name = "要点") {
   slide.addText(items.map((t, i) => ({ text: t, options: { bullet: true, breakLine: i < items.length - 1 } })),
     { x, y, w, h, fontSize: size, color: C.text1, valign: "top", paraSpaceAfter: 8, margin: 0.05, isTextBox: true, objectName: name });
 }
+// 截图：带细边框，下面一行小字说明
+function shot(slide, file, x, y, maxW, maxH, name, caption) {
+  const [w, h] = pngSize(file);
+  const capH = caption ? 0.35 : 0;
+  const sc = Math.min(maxW / w, (maxH - capH) / h);
+  const W = w * sc, Hh = h * sc, X = x + (maxW - W) / 2, Y = y;
+  slide.addShape(pres.shapes.RECTANGLE, { x: X - 0.03, y: Y - 0.03, w: W + 0.06, h: Hh + 0.06, fill: { color: C.background1 },
+    line: { color: "C9D6D6", width: 1 }, shadow: { type: "outer", color: "000000", opacity: 0.18, blur: 6, offset: 2, angle: 45 },
+    objectName: name + "_框" });
+  slide.addImage({ path: path.join(FIG, file), x: X, y: Y, w: W, h: Hh, altText: name, objectName: name });
+  if (caption) slide.addText(caption, { x, y: Y + Hh + 0.08, w: maxW, h: 0.3, fontSize: 12, color: "4A5A5A", align: "center",
+    margin: 0, isTextBox: true, objectName: name + "_说明" });
+}
+function card(slide, x, y, w, h, title, body, col, name, opt = {}) {
+  slide.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w, h, fill: { color: opt.fill || C.background2 }, line: { type: "none" },
+    rectRadius: 0.1, objectName: name + "_底" });
+  slide.addShape(pres.shapes.RECTANGLE, { x, y: y + 0.18, w: 0.08, h: h - 0.36, fill: { color: col }, line: { type: "none" },
+    objectName: name + "_色条" });
+  slide.addText(title, { x: x + 0.25, y: y + 0.1, w: w - 0.4, h: 0.45, fontSize: opt.ts || 16, bold: true, color: C.text2, margin: 0,
+    valign: "middle", isTextBox: true, objectName: name + "_标题" });
+  slide.addText(body, { x: x + 0.25, y: y + 0.55, w: w - 0.4, h: h - 0.65, fontSize: opt.bs || 13, color: C.text1, margin: 0,
+    valign: "top", isTextBox: true, objectName: name + "_内容" });
+}
+const { execSync } = require("child_process");
+const git = (c) => execSync(c, { cwd: ROOT, encoding: "utf-8" }).trim();
+const NCOMMIT = Number(git("git rev-list --count HEAD"));
+const NDAYS = new Set(git("git log --date=short --format=%ad").split("\n")).size;
+const HM = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, "outputs", "tables", "hm_scale_test.json"), "utf-8")); } catch { return null; } })();
+const fmtN = (x) => Number(x).toLocaleString("en-US");
+const hdr = (t) => ({ text: t, options: { bold: true, color: C.background1, fill: { color: C.text2 } } });
+
 const axis = () => ({
   catAxisLabelColor: "4A5A5A", valAxisLabelColor: "4A5A5A", catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-lt",
   catAxisLabelFontSize: 12, valAxisLabelFontSize: 11, dataLabelFontFace: "+mn-lt", dataLabelFontSize: 12,
@@ -100,6 +131,54 @@ s.addText([
   { text: "罗祺骞（分群主线）  游泓柯（预测主线）" },
 ], { placeholder: "body" });
 s.addNotes("大家好，我们的课题是用电商数据帮店铺回答三个问题：客户是谁、谁会流失、什么时候备货。");
+
+// ---------- 1b 为什么做 ----------
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "开场" });
+s.addText("我们为什么做这个课题", { placeholder: "title" });
+const pains = [
+  ["获客越来越贵", "流量红利见顶，盲目拉新不划算，留住老客户更重要", C.accent2],
+  ["营销不精准", "优惠平均发给所有人，真正值钱的客户反而没照顾到", C.accent1],
+  ["流失了才发现", "客户已经不来了，店铺才后知后觉", C.accent3],
+];
+pains.forEach(([t, d, col], i) => card(s, 0.6, 1.5 + i * 1.6, 5.6, 1.4, t, d, col, `痛点${i + 1}`, { ts: 19, bs: 15 }));
+s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 6.6, y: 1.5, w: 6.1, h: 4.6, fill: { color: C.text2 }, line: { type: "none" },
+  rectRadius: 0.15, objectName: "三个问题_底" });
+s.addText("我们想用数据帮店铺回答三个问题", { x: 6.95, y: 1.75, w: 5.5, h: 0.6, fontSize: 20, bold: true, color: C.accent6, margin: 0,
+  isTextBox: true, objectName: "三个问题_标题" });
+[["客户是谁？", "客户分群"], ["谁会走？", "流失预测"], ["什么时候备货？", "时间序列预警"]].forEach(([q, m], i) => {
+  s.addText([{ text: q, options: { fontSize: 26, bold: true, color: C.background1, breakLine: true } },
+    { text: "→ " + m, options: { fontSize: 16, color: C.background2 } }],
+    { x: 6.95, y: 2.5 + i * 1.15, w: 5.5, h: 1.05, margin: 0, valign: "middle", isTextBox: true, objectName: `问题${i + 1}` });
+});
+s.addText("更进一步：不只交一份报告，而是做出任何店铺都能直接用的工具", { x: 0.6, y: 6.3, w: 12.1, h: 0.55, fontSize: 18, bold: true,
+  color: C.accent2, margin: 0, isTextBox: true, objectName: "目标升级" });
+s.addNotes("我们的出发点是电商运营的三个痛点。我们想用数据回答三个问题：客户是谁、谁会走、什么时候备货。做到后来，我们给自己加了一个目标：做出别的店也能直接用的工具。");
+
+// ---------- 1c 历程时间线 ----------
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "开场" });
+s.addText("我们的历程：从一个想法到一个能用的工具", { placeholder: "title" });
+const tl = [
+  ["中期答辩", "提出痛点和方案\n老师提三点意见", C.accent5],
+  ["Day 1–3", "清洗两份数据\n分群、四国 + 跨平台对比\n复现 GitHub 基线", C.accent1],
+  ["Day 4–5", "流失预测 + 7 个新特征\n时间序列、节日效应\n发现假尖峰 → 修清洗", C.accent1],
+  ["Day 6–7", "写报告\n全部脚本从头重跑\n71 个数字自动核对", C.accent1],
+  ["缓冲日", "做成通用工具\n换店检验、A/B 工具\n网页版" + (HM ? "、大数据测试" : ""), C.accent2],
+  ["12 月 4 日", "提交", C.accent4],
+];
+s.addShape(pres.shapes.LINE, { x: 0.9, y: 2.55, w: 11.5, h: 0, line: { color: C.accent5, width: 3 }, objectName: "时间线" });
+tl.forEach(([t, d, col], i) => {
+  const x = 0.6 + i * 2.05;
+  s.addShape(pres.shapes.OVAL, { x: x + 0.62, y: 2.27, w: 0.56, h: 0.56, fill: { color: col }, line: { color: C.background1, width: 3 },
+    objectName: `节点${i + 1}_点` });
+  s.addText(t, { x, y: 1.55, w: 1.8, h: 0.55, fontSize: 18, bold: true, color: C.text2, align: "center", margin: 0, isTextBox: true,
+    objectName: `节点${i + 1}_名` });
+  s.addText(d, { x: x - 0.05, y: 3.05, w: 1.9, h: 1.9, fontSize: 13, color: C.text1, align: "center", valign: "top", margin: 0,
+    isTextBox: true, objectName: `节点${i + 1}_说明` });
+});
+stat(s, 0.6, 5.2, 3.9, String(NCOMMIT), `次 GitHub 提交（${NDAYS} 天），每天都能查到`, C.accent1, "提交数");
+stat(s, 4.7, 5.2, 3.9, "7 次", "主要迭代：先做对 → 再通用 → 最后好用", C.accent2, "迭代数");
+stat(s, 8.8, 5.2, 3.9, HM ? "7 份" : "6 份", "尝试过的数据，采用其中真实可用的", C.accent4, "数据份数");
+s.addNotes("这是我们的完整历程。中期答辩后按老师意见扩展，7 天冲刺每天一个任务，缓冲日把方法做成工具并反复检验。");
 
 // ---------- 2 回应老师三点 ----------
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "开场" });
@@ -123,6 +202,62 @@ fb.forEach(([n, t, d], i) => {
     isTextBox: true, objectName: `建议${n}_内容` });
 });
 s.addNotes("中期答辩时老师提了三点：数据单一、模型和特征太常规、缺少时间维度。我们逐条补上了。");
+
+// ---------- 2b 七天计划 ----------
+pres.addSection({ title: "规划与开源" });
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "规划与开源" });
+s.addText("七天冲刺：每天一个任务，写明谁负责", { placeholder: "title" });
+shot(s, "08_GitHub_README进度表.png", 0.6, 1.45, 7.0, 4.9, "README进度表", "GitHub 仓库首页的进度表（做完一天就打 ✅）");
+bullets(s, [
+  "原计划六周，期末压缩成 7 天冲刺",
+  "罗祺骞：分群主线（Day 2–3）\n游泓柯：预测主线（Day 4–5）\n其余两人一起",
+  "每天做完 → 提交 GitHub → 汇报 → 再做下一天",
+  "12 月 2–4 日缓冲：补漏、扩展成工具、提交",
+], 8.0, 1.6, 4.75, 4.9, 16, "计划要点");
+s.addNotes("我们把计划写进 README，每天做完一天就提交并把状态改成完成。分工上罗祺骞负责分群，我负责预测。");
+
+// ---------- 2c GitHub 开源 ----------
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "规划与开源" });
+s.addText("开源在 GitHub：每天的进度，大家都能看到", { placeholder: "title" });
+shot(s, "08_GitHub_仓库首页.png", 0.6, 1.4, 6.0, 4.4, "仓库首页截图", "仓库首页：代码、数据说明、报告、工具都在这里");
+shot(s, "08_GitHub_每日提交记录.png", 6.75, 1.4, 6.0, 4.4, "提交记录截图", "提交记录：写明第几天、做了什么、谁负责");
+s.addText([
+  { text: "github.com/kaikkkkkktfufif/ecommerce-rfm-churn", options: { bold: true, color: C.accent1, breakLine: true } },
+  { text: `公开仓库 · ${NCOMMIT} 次提交 · 任何人克隆后按 src/01–05 运行，就能复现报告里的全部数字` },
+], { x: 0.6, y: 6.15, w: 12.1, h: 0.8, fontSize: 16, color: C.text1, margin: 0, align: "center", isTextBox: true, objectName: "仓库地址" });
+s.addNotes("整个项目都开源在 GitHub 上。大家可以看到每天的提交，也可以自己下载代码复现我们的结果。");
+
+// ---------- 2d 起点 ----------
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "规划与开源" });
+s.addText("起点：GitHub 上找到的一个开源半成品", { placeholder: "title" });
+shot(s, "08_GitHub_基线半成品项目.png", 0.6, 1.4, 7.0, 5.0, "基线项目截图", "alifialistu/RFMAnalysis-KMeans（Apache-2.0，6 年前上传）");
+s.addText("老师允许从半成品出发。我们先原样复现，再找问题：", { x: 8.0, y: 1.5, w: 4.75, h: 0.9, fontSize: 16, bold: true,
+  color: C.text2, margin: 0, isTextBox: true, objectName: "起点说明" });
+bullets(s, [
+  "只有一个 notebook、一份旧数据",
+  "R、F、M 分开聚类、不取对数 → 99.7% 客户挤在同一档",
+  "肘部法把“客户编号”也当成了特征",
+  "我们的改进版：聚类质量约为原版 5 倍（下一节）",
+], 8.0, 2.45, 4.75, 3.9, 15, "起点问题");
+s.addNotes("我们的起点是 GitHub 上一个 RFM 分群的半成品。我们先复现，找到了三个问题，再在同一份数据上做对比。");
+
+// ---------- 2e 找数据 ----------
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "规划与开源" });
+s.addText("找数据的经过：不是每份数据都能用", { placeholder: "title" });
+const ds = [
+  ["✓ 英国 UCI", "主数据集，礼品批发，免登录", C.accent4],
+  ["✓ 巴西 Olist", "零售平台，跨平台对比", C.accent4],
+  ["✗ 淘宝（阿里天池）", "要登录 + 学生认证；只有点击/购买，没有金额", C.accent3],
+  ["✓ 台湾 Ta Feng 超市", "中文地区真实交易，带年龄段，替代大陆数据", C.accent4],
+  ["✓ 美国 CDNOW", "没参与分析的真实网店，做“换店检验”", C.accent4],
+  ["✗ 同学转来的“中国电商订单”", "检查发现是生成数据：各类订单数几乎完全相等，AUC 0.514", C.accent3],
+  ...(HM ? [[`✓ H&M ${Math.round(HM.rows / 1e4)} 万行`, "Kaggle 比赛数据的公开副本，做大规模测试", C.accent4]] : []),
+];
+ds.forEach(([t, d, col], i) => card(s, 0.6, 1.4 + i * (HM ? 0.79 : 0.92), 6.4, HM ? 0.72 : 0.84, t, d, col, `数据${i + 1}`, { ts: 15, bs: 12 }));
+shot(s, "08_天池点下载后.png", 7.3, 1.45, 5.45, 4.3, "天池登录截图", "阿里天池淘宝数据：点下载提示“您还未登录”");
+s.addText("教训：用数据前先检查它是不是真的", { x: 7.3, y: 6.2, w: 5.45, h: 0.5, fontSize: 16, bold: true, color: C.accent3,
+  align: "center", margin: 0, isTextBox: true, objectName: "数据教训" });
+s.addNotes("找数据并不顺利。大陆电商平台的数据要登录申请，而且淘宝那份没有金额；同学给的中国电商数据检查后发现是程序生成的。我们最后用了台湾超市数据作为中文地区的真实数据。");
 
 // ---------- 3 数据 ----------
 pres.addSection({ title: "数据与方法" });
@@ -262,6 +397,24 @@ s.addNotes("Holt-Winters 预测最准。但备货预警回测发现，按去年�
 // ---------- 11 应用落地 ----------
 pres.addSection({ title: "落地" });
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "落地" });
+s.addText("应用场景：店里谁、在什么时候用", { placeholder: "title" });
+const roles = [
+  ["老板 / 主管", "每月 1 号", "打开“总览”：客户数、模型能不能信、该多备货还是少备货", C.text2],
+  ["营销", "做活动前", "按客群发不同优惠：VIP 专属折扣、流失风险发召回券、新客促第二单", C.accent1],
+  ["客服", "每周", "照着“挽回名单”一对一回访（UCI 示例 960 人，高风险标红）", C.accent3],
+  ["采购 / 仓储", "旺季前", "看“备货预警”：去年同期涨多少、未来 7 天每天卖多少", C.accent2],
+];
+roles.forEach(([r, w, d, col], i) => {
+  const x = 0.6 + (i % 2) * 6.15, y = 1.5 + Math.floor(i / 2) * 2.15;
+  card(s, x, y, 5.95, 1.95, `${r}  ·  ${w}`, d, col, `角色${i + 1}`, { ts: 19, bs: 15 });
+});
+s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.6, y: 5.95, w: 12.1, h: 0.9, fill: { color: C.text2 }, line: { type: "none" },
+  rectRadius: 0.1, objectName: "新店诊断_底" });
+s.addText("新店 / 小店诊断：如果 99% 客户只买一次（像巴西 Olist），工具会直接提醒“重点是提高复购，不是防流失”",
+  { x: 0.85, y: 5.95, w: 11.6, h: 0.9, fontSize: 15, color: C.background1, valign: "middle", margin: 0, isTextBox: true, objectName: "新店诊断" });
+s.addNotes("这个工具给店里四类人用：老板看总览，营销按客群做活动，客服照名单回访，采购看备货预警。对新店还能做诊断。");
+
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "落地" });
 s.addText("落地：任何店铺都能用的运营报表工具", { placeholder: "title" });
 fitImage(s, "07_网页版_运营看板.png", 0.6, 1.35, 5.6, 5.6, "网页版运营看板");
 s.addTable([
@@ -326,6 +479,70 @@ bullets(s, ["改进前：排版挤、像老软件，结果只能去 Excel 里看
   0.6, 6.15, 12.1, 0.9, 14, "界面对比要点");
 s.addNotes("同样的分析，最开始只能敲命令；第一次做成桌面窗口，功能有了但不好看、不直观；第二次重做成网页版，三步就能看到运营看板。");
 
+// ---------- 11d 大数据测试 ----------
+if (HM) {
+  s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "落地" });
+  s.addText(`大数据测试：${fmtN(HM.rows)} 行真实交易也能跑`, { placeholder: "title" });
+  stat(s, 0.6, 1.5, 2.9, fmtN(HM.rows), `行交易（H&M，${HM.range.slice(0, 7)} 起）`, C.accent1, "HM行数");
+  stat(s, 3.7, 1.5, 2.9, fmtN(HM.customers), "个客户", C.accent1, "HM客户");
+  stat(s, 6.8, 1.5, 2.9, `${Math.round(HM.seconds / 60)} 分钟`, `跑完全部分析，最高内存 ${HM.peak_gb} GB`, C.accent4, "HM耗时");
+  stat(s, 9.9, 1.5, 2.85, String(HM.auc), "流失模型 AUC", C.accent2, "HMAUC");
+  s.addTable([
+    [hdr("第一次跑时发现的问题"), hdr("我们怎么改")],
+    ["几千万行日期逐个解析，非常慢", "重复的日期、客户编号只转换一次，再映射回每一行"],
+    ["130 多万客户超过 Excel 每页约 104 万行上限", "Excel 放风险最高的 10 万行，完整名单另存 CSV"],
+    ["一百多万客户训练随机森林太慢", "按流失比例抽 20 万人训练，给所有客户打分"],
+  ], { x: 0.6, y: 3.3, w: 12.1, colW: [5.2, 6.9], fontSize: 15, color: C.text1, border: { type: "solid", pt: 0.75, color: "C9D6D6" },
+    valign: "middle", rowH: 0.6, objectName: "大数据问题表" });
+  s.addText("改动前后，原来四家店铺的结果逐行完全一致。注：H&M 公布的价格经过缩放，不解读金额。", { x: 0.6, y: 6.0, w: 12.1, h: 0.6,
+    fontSize: 14, color: "4A5A5A", margin: 0, isTextBox: true, objectName: "大数据说明" });
+  s.addNotes("为了验证方案在大店也能用，我们用 H&M 三千多万行真实交易做了压力测试，发现并解决了三个问题。");
+}
+
+// ---------- AI 协作 ----------
+pres.addSection({ title: "AI 协作" });
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "AI 协作" });
+s.addText("人和 AI 怎么分工：AI 写得快，我们定方向、挑毛病", { placeholder: "title" });
+const aiRows = [
+  ["写代码", "清洗、分群、流失预测、时间序列、通用工具、网页版", "提需求、看结果，决定改不改"],
+  ["找数据", "搜索公开数据，检查能否免登录下载", "决定用哪份；可疑数据先检验再用"],
+  ["跑实验", "运行、作图、和基线对比、回测", "追问“为什么是 2011 年的数据”“别的店能用吗”"],
+  ["挑毛病", "按意见修改", "指出“界面丑、难用”“演示要本机真实录屏”"],
+  ["写报告", "脚本生成 Word / PPT，自动核对 71 个数字", "定结构和重点，最后把关"],
+];
+s.addText("AI（Claude Code）做了什么", { x: 2.4, y: 1.35, w: 5.0, h: 0.5, fontSize: 18, bold: true, color: C.accent1, margin: 0,
+  isTextBox: true, objectName: "AI列标题" });
+s.addText("我们做了什么", { x: 7.65, y: 1.35, w: 5.0, h: 0.5, fontSize: 18, bold: true, color: C.accent2, margin: 0,
+  isTextBox: true, objectName: "人列标题" });
+aiRows.forEach(([t, a1, b1], i) => {
+  const y = 1.95 + i * 0.95;
+  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.6, y, w: 1.6, h: 0.82, fill: { color: C.text2 }, line: { type: "none" }, rectRadius: 0.08,
+    objectName: `分工${i + 1}_环节底` });
+  s.addText(t, { x: 0.6, y, w: 1.6, h: 0.82, fontSize: 17, bold: true, color: C.background1, align: "center", valign: "middle", margin: 0,
+    isTextBox: true, objectName: `分工${i + 1}_环节` });
+  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 2.35, y, w: 5.1, h: 0.82, fill: { color: C.background2 }, line: { type: "none" }, rectRadius: 0.08,
+    objectName: `分工${i + 1}_AI底` });
+  s.addText(a1, { x: 2.5, y, w: 4.85, h: 0.82, fontSize: 14, color: C.text1, valign: "middle", margin: 0, isTextBox: true, objectName: `分工${i + 1}_AI` });
+  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 7.6, y, w: 5.1, h: 0.82, fill: { color: "FDF1E6" }, line: { type: "none" }, rectRadius: 0.08,
+    objectName: `分工${i + 1}_人底` });
+  s.addText(b1, { x: 7.75, y, w: 4.85, h: 0.82, fontSize: 14, color: C.text1, valign: "middle", margin: 0, isTextBox: true, objectName: `分工${i + 1}_人` });
+});
+s.addNotes("我们用了 AI 编程助手 Claude Code。它写代码、跑实验很快；但做什么、做到什么程度、哪里不好用，是我们决定和发现的。");
+
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "AI 协作" });
+s.addText("用 AI 的四点心得", { placeholder: "title" });
+const lessons = [
+  ["AI 让我们做得更多", "想法 → 能跑的代码，从几天缩短到几小时；所以才有时间做通用工具、网页版、" + (HM ? "五家真实店铺检验和大数据测试" : "四家真实店铺检验"), C.accent1],
+  ["方向和标准要人来定", "做什么、做到什么程度、什么算“好用”，AI 不会替我们决定；很多关键改进来自我们自己的追问", C.accent2],
+  ["不能盲信 AI", "AI 写的初稿有 2 处舍入错误，第一版网页拖文件会弹两次窗口 → 要求每个数字都能从代码输出找到，用脚本自动核对", C.accent3],
+  ["过程要透明", "代码和每天的提交都在 GitHub 上，报告的每个结论都能追溯到代码和数据", C.accent4],
+];
+lessons.forEach(([t, d, col], i) => {
+  const x = 0.6 + (i % 2) * 6.15, y = 1.5 + Math.floor(i / 2) * 2.65;
+  card(s, x, y, 5.95, 2.4, t, d, col, `心得${i + 1}`, { ts: 21, bs: 16 });
+});
+s.addNotes("四点心得：AI 让我们做得更多；方向要人定；不能盲信，要核对；过程要透明。");
+
 // ---------- 12 商业策略 ----------
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "落地" });
 s.addText("给店铺的建议：按客群、按平台、按季节行动", { placeholder: "title" });
@@ -351,10 +568,10 @@ s.addNotes("四条建议：留住高价值、挽回流失风险、按平台定�
 // ---------- 13 结论与不足 ----------
 pres.addSection({ title: "结尾" });
 s = pres.addSlide({ masterName: "DARK_CONTENT", sectionTitle: "结尾" });
-s.addText("结论与不足", { placeholder: "title" });
+s.addText("我们做到了什么，还差什么", { placeholder: "title" });
 const endCards = [
-  ["结论", ["分 4 个客群，效果明显优于基线", "英国 vs 巴西：复购率 72% vs 3%", "流失预测 AUC 0.862", "英国旺季 9–11 月，巴西在黑五", "已做成工具，四家真实店铺可用"], C.accent2],
-  ["不足", ["UCI 数据较旧，客户以批发商为主", "没在大陆电商平台数据上试过", "发券效果要在真实店铺做 A/B 测试", "工具需要先装 Python 环境"], C.accent5],
+  ["我们做到了", ["分 4 个客群，效果约为基线 5 倍", "英国 vs 巴西：复购率 72% vs 3%", "流失预测 AUC 0.862；英国旺季 9–11 月", "网页版工具：" + (HM ? "五家真实店铺可用，3,000 多万行也能跑" : "四家真实店铺可用"), "全过程开源在 GitHub，可复现"], C.accent2],
+  ["还不够", ["UCI 数据较旧，客户以批发商为主", "大陆电商真实订单要申请，还没试过", "发券效果要在真实店铺做 A/B 测试", "工具需要先装 Python 环境"], C.accent5],
 ];
 endCards.forEach(([t, items, col], i) => {
   const x = 0.6 + i * 6.15;
