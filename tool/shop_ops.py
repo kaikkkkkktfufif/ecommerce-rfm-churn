@@ -41,6 +41,16 @@ PLAN = {
 
 
 # ---------------- 1. 读数据 ----------------
+def to_number(s: pd.Series) -> pd.Series:
+    """金额/数量转数字：兼容“¥1,234.50”“1 234”“-12”等后台导出格式。"""
+    if pd.api.types.is_numeric_dtype(s):
+        return s.astype(float)
+    t = s.astype(str).str.strip()
+    neg = t.str.startswith("(") & t.str.endswith(")")  # 会计格式 (123) 表示负数
+    num = pd.to_numeric(t.str.replace(r"[^\d.\-]", "", regex=True), errors="coerce")
+    return num.where(~neg, -num.abs())
+
+
 def load(cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     path = Path(cfg["data"])
     path = path if path.is_absolute() else BASE / path
@@ -57,15 +67,20 @@ def load(cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     if missing:
         sys.exit(f"配置有误：缺少或找不到这些列 {missing}。表里的列有：{list(df.columns)}")
     out = pd.DataFrame({
-        "cust": df[c["customer_id"]].astype(str).str.strip(),
-        "date": pd.to_datetime(df[c["date"]], errors="coerce"),
+        "cust": df[c["customer_id"]].astype(str).str.strip().str.replace(r"\.0$", "", regex=True),
+        "date": pd.to_datetime(df[c["date"]], errors="coerce", format="mixed"),
     })
     if "amount" in c:
-        out["amount"] = pd.to_numeric(df[c["amount"]], errors="coerce")
+        out["amount"] = to_number(df[c["amount"]])
     elif "quantity" in c and "price" in c:
-        out["amount"] = pd.to_numeric(df[c["quantity"]], errors="coerce") * pd.to_numeric(df[c["price"]], errors="coerce")
+        out["amount"] = to_number(df[c["quantity"]]) * to_number(df[c["price"]])
     else:
         sys.exit("配置有误：要么给 amount（金额）列，要么同时给 quantity（数量）和 price（单价）列")
+    bad = out["date"].isna() | out["amount"].isna()
+    if bad.all():
+        sys.exit(f"数据有误：{len(out):,} 行里没有一行能读出日期和金额，请检查配置里 date / amount 对应的列")
+    if bad.any():
+        print(f"    注意：{int(bad.sum()):,} 行日期或金额读不出来，已跳过（占 {bad.mean():.1%}）")
     out["order"] = df[c["order_id"]].astype(str) if "order_id" in c else out["cust"] + "_" + out["date"].dt.strftime("%Y%m%d")
     out["product"] = df[c["product"]].astype(str) if "product" in c else np.nan
     out["region"] = df[c["region"]].astype(str) if "region" in c else ""
