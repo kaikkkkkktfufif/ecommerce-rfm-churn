@@ -30,7 +30,7 @@ report/            期末报告（期末报告.docx，由 build_report.js 生成
 docs/              一周冲刺计划、数据说明、参考项目
 baseline/          基线项目原版 notebook（别人写的，Apache-2.0，未修改）
 video/             演示视频：电商运营助手_演示录屏.mp4（图形界面应用演示，本机真实录屏 + 中文讲解，record_gui_demo.py）；代码运行与应用演示_录屏.mp4（命令行录屏）；项目演示.mp4（汇报幻灯片）
-tool/              通用运营报表工具：任何店铺给订单表 + 配置，输出 Excel（分群 / 挽回名单 / 备货预警），见 tool/使用说明.md
+tool/              通用运营报表工具：任何店铺给订单表 + 配置，输出 Excel（分群 / 挽回名单 / 备货预警），见 tool/使用说明.md；A/B 测试工具 ab_test.py，见 tool/AB测试方案.md
 demo/              应用演示：assistant_gui.py（图形界面“电商运营助手”：客群总览 / 查客户 / 挽回名单 / 备货预警）；app_demo.py（命令行版）；run_demo.ps1（一键跑全部代码）
 ```
 
