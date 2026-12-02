@@ -1,0 +1,22 @@
+{
+  "shop_name": "美国 CDNOW 网上唱片店（真实公开数据，1997–1998）",
+  "data": "data/raw/cdnow/CDNOW_master.txt",
+  "read_options": {
+    "sep": "空格",
+    "header": null,
+    "names": [
+      "客户编号",
+      "日期",
+      "CD数量",
+      "金额"
+    ]
+  },
+  "columns": {
+    "customer_id": "客户编号",
+    "date": "日期",
+    "amount": "金额"
+  },
+  "currency": "$",
+  "churn_days": 90,
+  "output": "tool/output/美国CDNOW_运营报表.xlsx"
+}

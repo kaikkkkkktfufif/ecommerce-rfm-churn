@@ -51,16 +51,33 @@ def to_number(s: pd.Series) -> pd.Series:
     return num.where(~neg, -num.abs())
 
 
+def to_date(s: pd.Series, fmt: str | None = None) -> pd.Series:
+    """日期转换：可在配置里写 date_format；8 位数字（如 19970101）自动按年月日解析，
+    否则 pandas 会把它当成时间戳，变成 1970 年。"""
+    if fmt:
+        return pd.to_datetime(s.astype(str).str.strip(), format=fmt, errors="coerce")
+    if pd.api.types.is_numeric_dtype(s) and s.dropna().between(19000101, 21001231).all():
+        return pd.to_datetime(s.astype("Int64").astype(str), format="%Y%m%d", errors="coerce")
+    return pd.to_datetime(s, errors="coerce", format="mixed")
+
+
 def load(cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     path = Path(cfg["data"])
     path = path if path.is_absolute() else BASE / path
     if path.suffix.lower() in (".xlsx", ".xls"):
         df = pd.concat(pd.read_excel(path, sheet_name=None).values(), ignore_index=True)
     else:
+        # read_options 可选：如 {"sep": "\\s+", "header": null, "names": [...]}，用于没有表头或空格分隔的文本文件
+        opts = {"low_memory": False, **cfg.get("read_options", {})}
+        sep_alias = {"空格": r"\s+", "space": r"\s+", "whitespace": r"\s+", "tab": "\t", "制表符": "\t",
+                     "逗号": ",", "分号": ";", "竖线": "|"}
+        opts["sep"] = sep_alias.get(opts.get("sep"), opts.get("sep", ","))
+        if opts.get("sep") == r"\s+":
+            opts.pop("low_memory")
         try:
-            df = pd.read_csv(path, encoding="utf-8-sig", low_memory=False)
+            df = pd.read_csv(path, encoding="utf-8-sig", **opts)
         except UnicodeDecodeError:
-            df = pd.read_csv(path, encoding="gbk", low_memory=False)
+            df = pd.read_csv(path, encoding="gbk", **opts)
     c = cfg["columns"]
     need = ["customer_id", "date"]
     missing = [k for k in need if k not in c] + [c[k] for k in c if c[k] not in df.columns]
@@ -68,7 +85,7 @@ def load(cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
         sys.exit(f"配置有误：缺少或找不到这些列 {missing}。表里的列有：{list(df.columns)}")
     out = pd.DataFrame({
         "cust": df[c["customer_id"]].astype(str).str.strip().str.replace(r"\.0$", "", regex=True),
-        "date": pd.to_datetime(df[c["date"]], errors="coerce", format="mixed"),
+        "date": to_date(df[c["date"]], cfg.get("date_format")),
     })
     if "amount" in c:
         out["amount"] = to_number(df[c["amount"]])
@@ -99,7 +116,7 @@ def to_orders(sales: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------- 2. 客户分群 ----------------
-def segment(orders: pd.DataFrame, today: pd.Timestamp) -> tuple[pd.DataFrame, pd.DataFrame, int]:
+def segment(orders: pd.DataFrame, today: pd.Timestamp, horizon: int = 90) -> tuple[pd.DataFrame, pd.DataFrame, int]:
     g = orders.groupby("cust")
     rfm = pd.DataFrame({"R": (today - g["day"].max()).dt.days, "F": g.size(), "M": g["amount"].sum(),
                         "地区": g["region"].agg(lambda s: s.mode().iat[0] if len(s.mode()) else "")})
@@ -117,7 +134,9 @@ def segment(orders: pd.DataFrame, today: pd.Timestamp) -> tuple[pd.DataFrame, pd
     med = rfm[["R", "F", "M"]].median()
     names = {}
     for cid, r in prof.iterrows():
-        recent = r["R中位数"] < med["R"]
+        # “活跃”用绝对标准：这群客户的中位数在流失窗口（默认 90 天）内买过。
+        # 不用“低于全体中位数”：沉睡客户很多的店（如 CDNOW），全体中位数很大，260 天没来也会被当成“活跃”
+        recent = r["R中位数"] <= horizon
         # 和课题报告一致：订单数中位数高于全体，或消费中位数明显高于全体（1.2 倍），算“价值高”
         valuable = (r["F中位数"] > med["F"]) or (r["M中位数"] > med["M"] * 1.2)
         names[cid] = ("高价值活跃客户" if recent and valuable else "流失风险客户" if valuable
@@ -262,7 +281,13 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="通用电商运营报表：客户分群 + 流失预警 + 备货建议")
     ap.add_argument("config", help="配置文件（JSON），见 tool/使用说明.md")
     args = ap.parse_args()
-    cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    try:
+        cfg = json.loads(Path(args.config).read_text(encoding="utf-8-sig"))
+    except FileNotFoundError:
+        sys.exit(f"配置有误：找不到配置文件 {args.config}")
+    except json.JSONDecodeError as e:
+        sys.exit(f"配置有误：配置文件格式不对（第 {e.lineno} 行第 {e.colno} 列附近）。"
+                 "常见原因：少了逗号或引号、用了中文引号、Windows 路径里的反斜杠要写成 / 或 \\\\")
     cur = cfg.get("currency", "")
     horizon = int(cfg.get("churn_days", 90))
     out = Path(cfg.get("output", "tool/output/运营报表.xlsx"))
@@ -277,7 +302,7 @@ def main() -> None:
           f"{orders['day'].min():%Y-%m-%d} 至 {today:%Y-%m-%d}；退货/负金额 {len(returns):,} 行")
 
     print("2/5 客户分群……")
-    rfm, prof, k = segment(orders, today)
+    rfm, prof, k = segment(orders, today, horizon)
     print(f"    分成 {k} 群：" + "、".join(f"{n} {r['占比%']:.1f}%" for n, r in prof.iterrows()))
 
     print(f"3/5 流失预警（未来 {horizon} 天）……")
@@ -294,6 +319,8 @@ def main() -> None:
     print("5/5 写 Excel……")
     detail = rfm.reset_index().rename(columns={"cust": "客户", "R": "距上次购买天数", "F": "订单数", "M": f"累计消费{cur}"})
     detail["流失概率"] = detail["流失概率"].round(3)
+    if detail["地区"].replace({"": np.nan, "nan": np.nan}).isna().all():  # 没有地区信息就不显示这一列
+        detail = detail.drop(columns="地区")
     detail = detail.sort_values(["流失概率", f"累计消费{cur}"], ascending=[False, False])
     valuable = detail["客群"].str.rstrip("ABCD").isin(["高价值活跃客户", "流失风险客户"])
     rescue = detail[valuable & (detail["流失概率"] >= 0.5)].sort_values(f"累计消费{cur}", ascending=False)

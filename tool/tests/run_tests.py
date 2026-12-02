@@ -74,6 +74,23 @@ def build() -> dict:
     fmt["下单时间"] = fmt["下单时间"].dt.strftime("%Y/%m/%d %H:%M")
     fmt.to_csv(T / "t8.csv", index=False, encoding="utf-8-sig")
     case("8_金额带符号", T / "t8.csv", cn, {"customers": n_cust})
+    # 9（见 main）同一份数据换格式结果一致
+    # 10 另一家真实店铺：美国 CDNOW 网上唱片店（空格分隔、没有表头、日期是 19970101 这种 8 位数字）
+    cd = BASE / "data" / "raw" / "cdnow" / "CDNOW_master.txt"
+    if not cd.exists():
+        import urllib.request
+        import zipfile
+        cd.parent.mkdir(parents=True, exist_ok=True)
+        z = cd.parent / "CDNOW_master.zip"
+        urllib.request.urlretrieve("http://www.brucehardie.com/datasets/CDNOW_master.zip", z)
+        zipfile.ZipFile(z).extract("CDNOW_master.txt", cd.parent)
+    raw = pd.read_csv(cd, sep=r"\s+", header=None, names=["c", "d", "q", "a"])
+    cases["10_真实店铺CDNOW"] = (BASE / "tool" / "configs" / "美国CDNOW.json",
+                               {"customers": raw.loc[raw["a"] > 0, "c"].nunique(), "text": "1997-01-01 至 1998-06-30"})
+    # 11 配置文件本身格式写错（JSON 少逗号）
+    p = T / "11_配置格式错.json"
+    p.write_text('{"data": "x.csv" "columns": {}}', encoding="utf-8")
+    cases["11_配置格式错"] = (p, {"fail_text": "配置文件格式不对"})
     return cases
 
 
