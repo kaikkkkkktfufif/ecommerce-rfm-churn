@@ -46,8 +46,8 @@ FIELDS = [
 
 def fmt(v) -> str:
     """预览时把 19970101.0 这种整数小数显示成 19970101。"""
-    if isinstance(v, float) and v.is_integer():
-        return str(int(v))
+    if isinstance(v, float):
+        return str(int(v)) if v.is_integer() else f"{v:.2f}".rstrip("0").rstrip(".")
     return str(v)
 
 

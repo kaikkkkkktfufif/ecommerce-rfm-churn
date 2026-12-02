@@ -70,6 +70,7 @@ def main() -> int:
             continue
         errors.clear()
         app.path = path
+        app.lbl_file.config(text=str(path), fg="black")  # 和点“选择文件”后的显示一致
         app.shop.delete(0, "end")
         app.shop.insert(0, f"界面测试_{name}")
         if sep:
