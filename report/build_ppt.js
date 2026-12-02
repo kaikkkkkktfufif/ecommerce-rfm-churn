@@ -263,7 +263,7 @@ s.addNotes("Holt-Winters 预测最准。但备货预警回测发现，按去年�
 pres.addSection({ title: "落地" });
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "落地" });
 s.addText("落地：任何店铺都能用的运营报表工具", { placeholder: "title" });
-fitImage(s, "06_运营报表工具_双击版.png", 0.6, 1.35, 5.6, 5.6, "双击版界面");
+fitImage(s, "07_网页版_运营看板.png", 0.6, 1.35, 5.6, 5.6, "网页版运营看板");
 s.addTable([
   [{ text: "店铺（真实数据）", options: { bold: true, color: C.background1, fill: { color: C.text2 } } },
    { text: "客户数", options: { bold: true, color: C.background1, fill: { color: C.text2 } } },
@@ -275,11 +275,56 @@ s.addTable([
 ], { x: 6.6, y: 1.5, w: 6.1, colW: [2.4, 1.2, 2.5], fontSize: 13, color: C.text1, border: { type: "solid", pt: 0.75, color: "C9D6D6" },
   valign: "middle", rowH: 0.5, objectName: "四家店铺表" });
 bullets(s, [
-  "双击打开 → 选订单表 → 自动识别列 → 一键生成 Excel 报表",
+  "双击打开网页版 → 拖入订单表 → 自动识别列 → 运营看板 + Excel",
   "报表含客群、挽回名单、备货预警；模型不可信时自动提醒",
   "另有 A/B 测试工具；A/A 验证（UCI 真实数据）没有误报",
 ], 6.6, 4.65, 6.1, 2.2, 14, "工具要点");
 s.addNotes("我们把方法做成了通用工具。CDNOW 和台湾超市都没参与前面的分析，换店不改代码就能跑。");
+
+// ---------- 11b 七次迭代 ----------
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "落地" });
+s.addText("从 GitHub 半成品到可用工具：七次迭代", { placeholder: "title" });
+const iters = [
+  ["GitHub 半成品", "99.7% 客户挤在一档，肘部法有 bug", "取对数 + 三维聚类，CH 1,006 → 4,998"],
+  ["数据清洗", "被取消的原订单还在，销量出现假尖峰", "一对一抵消 6,091 行，全部重跑并核对"],
+  ["只能读课题数据", "列名、日期、格式都写死", "通用工具，兼容 GBK、¥、无表头等，13 项测试通过"],
+  ["换店检验", "没在别的店试过，客群命名会误导", "美国 CDNOW、台湾 Ta Feng 不改代码可用"],
+  ["结果能不能信", "挽回名单有没有用说不清", "A/B 工具 + A/A 测试，没有误报"],
+  ["只有懂代码的人能用", "要写配置、敲命令", "双击打开的桌面窗口，自动认列"],
+  ["界面丑、难用", "像老软件，结果只有 Excel", "网页版运营看板：拖文件、图表、查客户"],
+];
+s.addText("问题", { x: 3.65, y: 1.25, w: 4.3, h: 0.35, fontSize: 13, bold: true, color: C.accent3, margin: 0, isTextBox: true, objectName: "迭代表头_问题" });
+s.addText("我们怎么改 / 效果", { x: 8.15, y: 1.25, w: 4.6, h: 0.35, fontSize: 13, bold: true, color: C.accent4, margin: 0, isTextBox: true, objectName: "迭代表头_改进" });
+iters.forEach(([t, q, a], i) => {
+  const y = 1.65 + i * 0.75;
+  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.6, y, w: 12.1, h: 0.64, fill: { color: i % 2 ? C.background1 : C.background2 },
+    line: { type: "none" }, rectRadius: 0.08, objectName: `迭代${i + 1}_底` });
+  s.addShape(pres.shapes.OVAL, { x: 0.75, y: y + 0.08, w: 0.48, h: 0.48, fill: { color: i < 2 ? C.accent2 : i < 5 ? C.accent1 : C.text2 },
+    line: { type: "none" }, objectName: `迭代${i + 1}_圆` });
+  s.addText(String(i + 1), { x: 0.75, y: y + 0.08, w: 0.48, h: 0.48, fontSize: 15, bold: true, color: C.background1, align: "center",
+    valign: "middle", margin: 0, isTextBox: true, objectName: `迭代${i + 1}_号` });
+  s.addText(t, { x: 1.4, y, w: 2.15, h: 0.64, fontSize: 15, bold: true, color: C.text2, valign: "middle", margin: 0, isTextBox: true,
+    objectName: `迭代${i + 1}_阶段` });
+  s.addText(q, { x: 3.65, y, w: 4.3, h: 0.64, fontSize: 14, color: C.text1, valign: "middle", margin: 0, isTextBox: true,
+    objectName: `迭代${i + 1}_问题` });
+  s.addText("→ " + a, { x: 8.15, y, w: 4.5, h: 0.64, fontSize: 14, color: C.text1, valign: "middle", margin: 0, isTextBox: true,
+    objectName: `迭代${i + 1}_改进` });
+});
+s.addNotes("这个项目不是一次写完的。从 GitHub 上一个半成品出发，每做一步都用真实数据检验：前两次让结果变对，中间三次让方法通用、可信，最后两次让工具好用。");
+
+// ---------- 11c 界面的变化 ----------
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "落地" });
+s.addText("界面的变化：从老式窗口到网页看板", { placeholder: "title" });
+fitImage(s, "06_运营报表工具_双击版.png", 0.6, 1.75, 4.6, 3.9, "改进前_桌面窗口");
+fitImage(s, "07_网页版_运营看板.png", 6.0, 1.7, 6.7, 4.35, "改进后_网页看板");
+s.addText("改进前：桌面窗口", { x: 0.6, y: 1.25, w: 4.6, h: 0.4, fontSize: 16, bold: true, color: C.text1, align: "center", margin: 0,
+  isTextBox: true, objectName: "改进前标题" });
+s.addText("改进后：网页版运营看板", { x: 6.0, y: 1.25, w: 6.7, h: 0.4, fontSize: 16, bold: true, color: C.accent4, align: "center",
+  margin: 0, isTextBox: true, objectName: "改进后标题" });
+s.addShape(pres.shapes.RIGHT_ARROW, { x: 5.3, y: 3.45, w: 0.6, h: 0.5, fill: { color: C.accent2 }, line: { type: "none" }, objectName: "改进箭头" });
+bullets(s, ["改进前：排版挤、像老软件，结果只能去 Excel 里看", "改进后：拖入订单表 → 自动认列 → 图表看板；可搜索名单、点客户看流失概率、备货曲线可回看历史"],
+  0.6, 6.15, 12.1, 0.9, 14, "界面对比要点");
+s.addNotes("同样的分析，最开始只能敲命令；第一次做成桌面窗口，功能有了但不好看、不直观；第二次重做成网页版，三步就能看到运营看板。");
 
 // ---------- 12 商业策略 ----------
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "落地" });
