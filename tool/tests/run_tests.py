@@ -87,6 +87,17 @@ def build() -> dict:
     raw = pd.read_csv(cd, sep=r"\s+", header=None, names=["c", "d", "q", "a"])
     cases["10_真实店铺CDNOW"] = (BASE / "tool" / "configs" / "美国CDNOW.json",
                                {"customers": raw.loc[raw["a"] > 0, "c"].nunique(), "text": "1997-01-01 至 1998-06-30"})
+    # 12 中文地区真实店铺：台湾大丰（Ta Feng）超市，带年龄段 → 检查“客群画像”
+    tf = BASE / "data" / "raw" / "tafeng" / "ta_feng.csv.zip"
+    if tf.exists():
+        raw_tf = pd.read_csv(tf, usecols=["CUSTOMER_ID", "SALES_PRICE"])
+        cases["12_中文地区TaFeng"] = (BASE / "tool" / "configs" / "台湾TaFeng.json",
+                                    {"customers": raw_tf.loc[raw_tf["SALES_PRICE"] > 0, "CUSTOMER_ID"].nunique(),
+                                     "sheet_has": ("客群画像_AGE_GROUP", "35-39")})
+    else:
+        print("跳过 12：没有 data/raw/tafeng/ta_feng.csv.zip（下载见 tool/使用说明.md）")
+    # 13 profile_columns 写了不存在的列
+    case("13_属性列写错", T / "t1.xlsx", cn, {"fail_text": "profile_columns"}, profile_columns=["年龄段"])
     # 11 配置文件本身格式写错（JSON 少逗号）
     p = T / "11_配置格式错.json"
     p.write_text('{"data": "x.csv" "columns": {}}', encoding="utf-8")
@@ -117,7 +128,8 @@ def check(name, cfg_path, expect) -> tuple[bool, str]:
         msgs.append(f"提示“{expect['text']}”{'有' if hit else '没有'}")
     if "sheet_has" in expect:
         sheet, word = expect["sheet_has"]
-        hit = sheet in x and x[sheet].astype(str).apply(lambda c: c.str.contains(word)).any().any()
+        hit = sheet in x and (any(word in str(c) for c in x[sheet].columns)
+                              or x[sheet].astype(str).apply(lambda c: c.str.contains(word)).any().any())
         ok &= bool(hit)
         msgs.append(f"{sheet}里{'有' if hit else '没有'}“{word}”")
     return ok, "；".join(msgs)

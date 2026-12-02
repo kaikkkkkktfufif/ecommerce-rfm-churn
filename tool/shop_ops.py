@@ -101,6 +101,13 @@ def load(cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     out["order"] = df[c["order_id"]].astype(str) if "order_id" in c else out["cust"] + "_" + out["date"].dt.strftime("%Y%m%d")
     out["product"] = df[c["product"]].astype(str) if "product" in c else np.nan
     out["region"] = df[c["region"]].astype(str) if "region" in c else ""
+    # 可选的客户属性（年龄段、性别、会员等级……），用于每个客群的画像
+    attrs = cfg.get("profile_columns", [])
+    lost = [a for a in attrs if a not in df.columns]
+    if lost:
+        sys.exit(f"配置有误：profile_columns 里的列找不到 {lost}。表里的列有：{list(df.columns)}")
+    for a in attrs:
+        out["attr:" + a] = df[a].astype(str).str.strip().replace({"nan": "未知", "": "未知", "None": "未知"}).fillna("未知")
     out = out.dropna(subset=["cust", "date", "amount"])
     out = out[out["cust"].ne("") & out["cust"].ne("nan")].drop_duplicates()
     returns = out[out["amount"] < 0]
@@ -109,8 +116,9 @@ def load(cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def to_orders(sales: pd.DataFrame) -> pd.DataFrame:
+    extra = {c: (c, "first") for c in sales.columns if c.startswith("attr:")}
     o = sales.groupby("order").agg(cust=("cust", "first"), date=("date", "min"), amount=("amount", "sum"),
-                                   region=("region", "first")).sort_values("date")
+                                   region=("region", "first"), **extra).sort_values("date")
     o["day"] = o["date"].dt.normalize()
     return o
 
@@ -345,6 +353,16 @@ def main() -> None:
     if imp is not None:
         sheets["模型评估"] = pd.concat([pd.DataFrame(list(info.items()), columns=["项目", "内容"]),
                                     pd.DataFrame({"项目": "特征重要性：" + imp.index, "内容": imp.round(3).values})])
+    # 客群画像：每个客群里各属性（如年龄段）的占比 %
+    for col in [c for c in orders.columns if c.startswith("attr:")]:
+        per_cust = orders.groupby("cust")[col].agg(lambda s: s.mode().iat[0] if len(s.mode()) else "未知")
+        tab = pd.crosstab(rfm["客群"], per_cust.reindex(rfm.index), normalize="index") * 100
+        tab = tab.reindex(prof.index).round(1)
+        tab.index.name, tab.columns.name = "客群", None
+        tab.insert(0, "人数", prof["人数"])
+        name = col.split(":", 1)[1]
+        sheets[f"客群画像_{name}"[:31]] = tab.reset_index().rename(columns={"index": "客群"})
+        print(f"    客群画像（{name}，各客群占比 %）：\n" + tab.drop(columns="人数").to_string())
     write_excel(out, sheets)
     print(f"完成：{out}")
 

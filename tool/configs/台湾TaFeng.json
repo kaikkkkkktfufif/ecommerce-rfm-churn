@@ -1,0 +1,18 @@
+{
+  "shop_name": "台湾大丰（Ta Feng）超市（真实公开数据，2000-11 至 2001-02）",
+  "data": "data/raw/tafeng/ta_feng.csv.zip",
+  "columns": {
+    "customer_id": "CUSTOMER_ID",
+    "date": "TRANSACTION_DT",
+    "amount": "SALES_PRICE",
+    "product": "PRODUCT_ID",
+    "region": "PIN_CODE"
+  },
+  "date_format": "%m/%d/%Y",
+  "profile_columns": [
+    "AGE_GROUP"
+  ],
+  "currency": "NT$",
+  "churn_days": 30,
+  "output": "tool/output/台湾TaFeng_运营报表.xlsx"
+}
