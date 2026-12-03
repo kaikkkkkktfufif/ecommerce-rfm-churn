@@ -30,11 +30,11 @@ const H2 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [ne
 const B = (text) => new Paragraph({ numbering: { reference: "bullets", level: 0 }, children: runs(text) });
 
 let figNo = 0;
-function figure(file, title, note) {
+function figure(file, title, note, maxW = 580) {  // maxW：小截图不放大到整页宽
   figNo += 1;
   const buf = fs.readFileSync(path.join(FIG, file));
   const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
-  const width = 580, height = Math.round((580 * h) / w);
+  const width = Math.min(maxW, 580), height = Math.round((width * h) / w);
   return [
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120 }, keepNext: true,
       children: [new ImageRun({ type: "png", data: buf, transformation: { width, height },
@@ -383,6 +383,21 @@ add(
     "输入客户编号，立即显示客群、最近购买、流失概率（红黄绿）和跟进建议。"),
   ...figure("06_运营助手_备货预警.png", "电商运营助手：备货预警",
     "回到 2011-09-05，按去年同期预计未来 30 天销量上涨 57%，超过预警线，红色提醒提前备货；事后实际上涨 68%。"),
+  H2("7.7 网页版运营看板的主要图表"),
+  P("工具的最终形态是网页版“电商运营助手”（开发过程见第 8 章）。店铺上传订单表后，看板以图表形式呈现分析结果，供不同岗位直接使用。" +
+    "以下截图均来自本机实际运行的网页版：图 " + (figNo + 1) + " 至图 " + (figNo + 5) + " 为英国 UCI 示例，图 " + (figNo + 6) + " 为台湾 Ta Feng 示例。" +
+    "完整操作过程见演示视频 video/电商运营助手_完整演示.mp4。"),
+  ...figure("10_看板_客群构成.png", "运营看板：客群构成", "四个客群的人数占比；颜色与各客群的策略卡片一致。", 300),
+  ...figure("10_看板_客群策略.png", "运营看板：各客群的画像与运营策略",
+    "每个客群给出人数、最近购买、平均订单数与消费中位数，并对应 VIP 维护、召回、促进复购或低成本触达等策略。"),
+  ...figure("10_看板_挽回名单.png", "运营看板：挽回名单",
+    "列出高价值与流失风险客群中流失概率不低于 50% 的客户，按累计消费排序；可检索、按风险筛选，高风险标红。", 520),
+  ...figure("10_看板_查客户.png", "运营看板：客户查询",
+    "点击名单中的客户即可查看其客群、最近购买、订单数、累计消费、未来 90 天流失概率（此例为 78%）及建议措施。", 330),
+  ...figure("10_看板_备货预警.png", "运营看板：备货预警（回看 2011-09-05）",
+    "按去年同期涨幅预计未来 30 天日均销售额上涨 57%，超过 1.5 倍预警线，提示提前备货；事后实际上涨 68%。下方给出未来 7 天逐日预测，供排班与日常补货参考。"),
+  ...figure("10_看板_客群画像_年龄.png", "运营看板：客群画像（台湾 Ta Feng 年龄构成）",
+    "数据中含年龄、性别等客户属性时，看板自动给出各客群的属性构成，便于针对不同人群制定策略。", 440),
 );
 
 // 8 研究过程
