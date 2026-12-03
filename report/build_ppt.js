@@ -65,6 +65,7 @@ async function build() {
 
   // ---------- 版式 ----------
   pres.defineSlideMaster({ title: "COVER", background: { color: C.text2 }, objects: [] });
+  pres.defineSlideMaster({ title: "LIGHT", background: { color: C.background1 }, objects: [] });  // 封面、结尾：白底简洁风格（与中期答辩一致）
   pres.defineSlideMaster({
     title: "CONTENT",
     background: { color: C.background2 },
@@ -153,25 +154,69 @@ async function build() {
     titleFontFace: "+mn-lt", titleColor: "0F3D3E", titleFontSize: 14,
   });
 
-  const S1 = "01  研究背景与目标", S2 = "02  数据与方法", S3 = "03  研究结果", S4 = "04  工具化与迭代", S5 = "05  开源与协作", S6 = "06  总结";
+  const S1 = "01  研究背景与目标", S2 = "02  数据与方法", S3 = "03  研究结果", S4 = "04  工具化与迭代", S5 = "05  协作与心得", S6 = "06  总结";
 
-  // ================= 封面 =================
+  // ================= 封面（白底简洁，延续中期答辩的风格） =================
   pres.addSection({ title: "封面" });
-  let s = pres.addSlide({ masterName: "COVER", sectionTitle: "封面" });
-  T(s, "数据科学导论 · 期末课题汇报", { x: 0.7, y: 1.2, w: 6.4, h: 0.4, fontSize: 15, bold: true, color: C.accent6, charSpacing: 2, objectName: "封面栏目" });
-  T(s, "基于电商数据的\n用户行为分析与客群分群", { x: 0.7, y: 1.8, w: 6.6, h: 2.0, fontSize: 36, bold: true, color: C.background1,
+  let s = pres.addSlide({ masterName: "LIGHT", sectionTitle: "封面" });
+  T(s, "数据科学导论 · 期末课题汇报", { x: 0.9, y: 1.05, w: 6.6, h: 0.4, fontSize: 15, color: C.accent1, charSpacing: 2, objectName: "封面栏目" });
+  T(s, "基于电商数据的\n用户行为分析与客群分群", { x: 0.9, y: 1.5, w: 7.0, h: 1.9, fontSize: 40, bold: true, color: C.text2,
     valign: "middle", objectName: "封面标题" });
-  T(s, "RFM 客群分群 · 流失预测 · 时间序列备货预警", { x: 0.7, y: 3.95, w: 6.4, h: 0.45, fontSize: 17, color: C.background2, objectName: "封面副标题" });
+  s.addShape(pres.shapes.LINE, { x: 0.9, y: 3.6, w: 1.2, h: 0, line: { color: C.accent2, width: 3 }, objectName: "封面短线" });
+  T(s, "RFM 客群分群 · 流失预测 · 时间序列备货预警", { x: 0.9, y: 3.8, w: 6.8, h: 0.45, fontSize: 17, color: "4A5A5A", objectName: "封面副标题" });
   [[HM ? "5 家" : "4 家", "真实店铺验证"], [HM ? "3,179 万行" : "9 万客户", "最大测试规模"], ["0.862", "流失预测 AUC"]].forEach(([v, l], i) => {
-    const x = 0.7 + i * 2.15;
-    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 4.65, w: 2.0, h: 1.0, fill: { color: "1B5354" }, line: { type: "none" }, rectRadius: 0.1, objectName: `封面数字${i + 1}_底` });
-    T(s, v, { x: x + 0.15, y: 4.72, w: 1.75, h: 0.5, fontSize: 22, bold: true, color: C.accent6, objectName: `封面数字${i + 1}` });
-    T(s, l, { x: x + 0.15, y: 5.2, w: 1.75, h: 0.35, fontSize: 12, color: "C9D9D7", objectName: `封面数字${i + 1}_说明` });
+    const x = 0.9 + i * 2.25;
+    if (i) s.addShape(pres.shapes.LINE, { x: x - 0.2, y: 4.65, w: 0, h: 0.85, line: { color: "D5DEDD", width: 1 }, objectName: `封面分隔${i}` });
+    T(s, v, { x, y: 4.55, w: 2.0, h: 0.55, fontSize: 26, bold: true, color: i === 2 ? C.accent2 : C.text2, objectName: `封面数字${i + 1}` });
+    T(s, l, { x, y: 5.1, w: 2.0, h: 0.35, fontSize: 12, color: "6B7B7B", objectName: `封面数字${i + 1}_说明` });
   });
-  T(s, "澳门城市大学　罗祺骞（分群主线）　游泓柯（预测主线）", { x: 0.7, y: 5.95, w: 6.6, h: 0.4, fontSize: 14, color: C.background1, objectName: "封面成员" });
-  T(s, "github.com/kaikkkkkktfufif/ecommerce-rfm-churn", { x: 0.7, y: 6.4, w: 6.4, h: 0.35, fontSize: 13, color: C.accent5, objectName: "封面仓库" });
-  img(s, "07_网页版_运营看板.png", 7.6, 1.2, 5.2, 5.1, "封面_运营看板", { frame: true, alignTop: false });
+  T(s, "汇报人：罗祺骞（分群主线）｜ 游泓柯（预测主线）　澳门城市大学", { x: 0.9, y: 6.1, w: 7.0, h: 0.4, fontSize: 14, color: "4A5A5A", objectName: "封面成员" });
+  img(s, "07_网页版_运营看板.png", 8.2, 1.25, 4.6, 4.6, "封面_运营看板", { frame: true, alignTop: false });
+  T(s, "电商运营助手（网页版）", { x: 8.2, y: 6.05, w: 4.6, h: 0.35, fontSize: 12, color: "6B7B7B", align: "center", objectName: "封面配图说明" });
   s.addNotes(NOTES.封面);
+
+  // ================= GitHub 项目介绍（放在开头） =================
+  s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "封面" });
+  T(s, "PROJECT ON GITHUB", { x: 0.6, y: 0.32, w: 8, h: 0.32, fontSize: 13, bold: true, color: C.accent2, charSpacing: 4, objectName: "栏目" });
+  s.addText("项目已在 GitHub 开源", { placeholder: "title" });
+  if (NOTES["项目已在 GitHub 开源"]) s.addNotes(NOTES["项目已在 GitHub 开源"]);
+  img(s, "08_GitHub_仓库首页.png", 0.6, 1.75, 7.6, 5.0, "仓库首页截图", { frame: true });
+  panel(s, 8.55, 1.75, 4.15, 5.0, "仓库信息_底");
+  s.addImage({ path: path.join(FIG, "12_GitHub二维码.png"), x: 8.85, y: 2.0, w: 1.45, h: 1.45, altText: "GitHub 二维码", objectName: "二维码" });
+  T(s, [{ text: "扫码查看项目", options: { bold: true, color: C.text2, breakLine: true } },
+    { text: "github.com/kaikkkkkktfufif/\necommerce-rfm-churn", options: { fontSize: 11, color: "6B7B7B" } }],
+    { x: 10.45, y: 2.05, w: 2.15, h: 1.4, fontSize: 14, valign: "middle", objectName: "二维码说明" });
+  [["FaFolderOpen", "仓库内容", "建模脚本 src/、运营工具 tool/、报告与 PPT report/、演示视频 video/"],
+    ["FaLockOpen", "过程公开", `${NCOMMIT} 次提交，完整记录每次修改`],
+    ["FaRotate", "结果可复现", "依次运行脚本即可复现报告数字，71 个关键数字自动核对"]].forEach(([ic, t, d], i) => {
+    const y = 3.75 + i * 0.95;
+    badge(s, 8.85, y + 0.05, 0.55, ic, i === 0 ? C.text2 : i === 1 ? C.accent1 : C.accent2, String(i + 1), `仓库${i + 1}`);
+    T(s, [{ text: t, options: { bold: true, color: C.text2, breakLine: true } }, { text: d, options: { fontSize: 11.5, color: "4A5A5A" } }],
+      { x: 9.55, y, w: 3.0, h: 0.9, fontSize: 14, objectName: `仓库${i + 1}_说明` });
+  });
+
+  // ================= 从中期答辩到期末 =================
+  s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "封面" });
+  T(s, "FROM MID-TERM TO FINAL", { x: 0.6, y: 0.32, w: 8, h: 0.32, fontSize: 13, bold: true, color: C.accent2, charSpacing: 4, objectName: "栏目" });
+  s.addText("从中期答辩到期末：计划与完成情况", { placeholder: "title" });
+  if (NOTES["从中期答辩到期末：计划与完成情况"]) s.addNotes(NOTES["从中期答辩到期末：计划与完成情况"]);
+  panel(s, 0.6, 1.75, 4.4, 5.0, "中期计划_底", "E8EFEF");
+  T(s, "中期答辩时的计划", { x: 0.9, y: 2.0, w: 3.9, h: 0.45, fontSize: 18, bold: true, color: "4A5A5A", objectName: "中期计划_标题" });
+  bullets(s, ["一个公开电商数据集", "客群画像：RFM + K-Means", "流失预测：随机森林 / XGBoost", "数据驱动的运营策略", "预期三项产出：客群画像、流失预测模型、运营策略"],
+    0.9, 2.65, 3.85, 3.9, 15, "中期计划_内容");
+  s.addShape(pres.shapes.RIGHT_ARROW, { x: 5.15, y: 3.95, w: 0.45, h: 0.55, fill: { color: C.accent2 }, line: { type: "none" }, objectName: "中期箭头" });
+  panel(s, 5.75, 1.75, 6.95, 5.0, "期末完成_底");
+  T(s, "期末完成情况", { x: 6.05, y: 2.0, w: 6.4, h: 0.45, fontSize: 18, bold: true, color: C.text2, objectName: "期末完成_标题" });
+  [[true, "客群画像", "英国 4 个客群，并完成四国对比与巴西 Olist 跨平台对比"],
+    [true, "流失预测", "随机森林 AUC 0.862，在 RFM 之外新增 7 个行为特征"],
+    [true, "运营策略", HM ? "形成网页版运营助手，在五家真实店铺验证" : "形成网页版运营助手，在四家真实店铺验证"],
+    [false, "新增：时间维度", "季节分解、节日效应、销量预测与备货预警（回应老师意见）"],
+    [false, "新增：开源与可复现", "全部代码与报告开源，结果可由脚本复现与核对"]].forEach(([done, t, d], i) => {
+    const y = 2.6 + i * 0.8;
+    badge(s, 6.05, y + 0.05, 0.5, done ? "FaCheck" : "FaPlus", done ? C.accent4 : C.accent2, done ? "✓" : "+", `期末${i + 1}`);
+    T(s, [{ text: t + "　", options: { bold: true, color: C.text2 } }, { text: d, options: { color: "4A5A5A" } }],
+      { x: 6.75, y, w: 5.8, h: 0.62, fontSize: 14, valign: "middle", objectName: `期末${i + 1}_说明` });
+  });
 
   // ================= 目录 =================
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "封面" });
@@ -183,7 +228,7 @@ async function build() {
     ["02", "数据与方法", "数据来源与筛选、清洗规则、方法框架"],
     ["03", "研究结果", "客群画像、跨平台对比、流失预测、时间规律"],
     ["04", "工具化与迭代", "应用场景、运营助手、迭代过程与缺陷"],
-    ["05", "开源与协作", "GitHub 开源项目、人机协作与研究心得"],
+    ["05", "协作与心得", "人机协作的分工与研究心得"],
     ["06", "总结", "结论、局限与改进方向"],
   ];
   toc.forEach(([n, t, d], i) => {
@@ -531,20 +576,8 @@ async function build() {
   }
 
   // ================= 05 开源与协作 =================
-  pres.addSection({ title: "开源与协作" });
-  divider("05", "开源与协作", "GitHub 开源、人机协作与研究心得", "08_GitHub_仓库首页.png");
-  s = page(S5, "GitHub 开源：基于开源，回馈开源",
-    "项目以 GitHub 上的开源半成品为起点，全部代码、数据说明、报告与工具均已在 GitHub 公开。任何人均可下载代码，复现报告中的全部数字。");
-  img(s, "08_GitHub_仓库首页.png", 0.6, 1.75, 7.1, 4.75, "仓库首页截图", { frame: true, caption: "本项目：kaikkkkkktfufif/ecommerce-rfm-churn" });
-  img(s, "08_GitHub_基线半成品项目.png", 8.1, 1.75, 4.6, 2.6, "基线项目截图", { frame: true, caption: "起点：alifialistu/RFMAnalysis-KMeans" });
-  [["FaLockOpen", "公开透明", `公开仓库，${NCOMMIT} 次提交完整记录每次修改`],
-    ["FaRotate", "可复现", "按 src/01–05 依次运行，并由脚本核对 71 个数字"]].forEach(([ic, t, d], i) => {
-    const y = 4.9 + i * 0.85;
-    badge(s, 8.1, y + 0.05, 0.6, ic, i ? C.accent2 : C.accent1, String(i + 1), `开源${i + 1}`);
-    T(s, [{ text: t, options: { bold: true, color: C.text2, breakLine: true } }, { text: d, options: { fontSize: 12, color: "4A5A5A" } }],
-      { x: 8.85, y, w: 3.85, h: 0.75, fontSize: 15, objectName: `开源${i + 1}_说明` });
-  });
-
+  pres.addSection({ title: "协作与心得" });
+  divider("05", "协作与心得", "人机协作的分工，以及我们在探索过程中的体会", "11_看板_模型分析_上.png");
   s = page(S5, "人机协作：AI 编程助手与团队的分工",
     "本项目使用 AI 编程助手 Claude Code 辅助开发。AI 主要承担代码编写、实验运行与文档生成；研究方向、需求与评价标准、问题发现和结果核验由团队负责。");
   const aiRows = [
@@ -578,31 +611,35 @@ async function build() {
 
   // ================= 06 总结 =================
   pres.addSection({ title: "总结" });
-  s = pres.addSlide({ masterName: "DARK_CONTENT", sectionTitle: "总结" });
-  T(s, S6, { x: 0.6, y: 0.32, w: 8, h: 0.32, fontSize: 13, bold: true, color: C.accent6, charSpacing: 2, objectName: "栏目" });
-  s.addText("结论与局限", { placeholder: "title" });
-  const endCards = [
-    ["主要结论", ["英国客户可分为 4 个客群，聚类质量约为基线的 5 倍", "英国与巴西复购率分别为 72.4% 与 3.0%，平台差异显著",
-      "随机森林流失预测 ROC-AUC 为 0.862", "英国旺季为 9–11 月，巴西高峰在黑色星期五",
-      HM ? "运营工具已在五家真实店铺验证，可处理 3,000 万行以上数据" : "运营工具已在四家真实店铺验证"], C.accent2],
-    ["局限与改进方向", ["UCI 数据年代较早，客户以批发商为主", "尚未在中国大陆电商平台的真实订单上验证", "挽回名单效果需在真实店铺开展 A/B 测试",
-      "工具运行需本机 Python 环境"], C.accent5],
-  ];
-  endCards.forEach(([t, items, col], i) => {
-    const x = 0.6 + i * 6.15;
-    panel(s, x, 1.8, 5.95, 4.55, `结尾卡${i + 1}`, C.background1);
-    T(s, t, { x: x + 0.4, y: 2.05, w: 5.2, h: 0.5, fontSize: 20, bold: true, color: i ? "4A5A5A" : C.accent2, objectName: `结尾卡${i + 1}_标题` });
-    bullets(s, items, x + 0.4, 2.75, 5.2, 3.45, 15, `结尾卡${i + 1}_内容`);
-  });
-  T(s, "代码与报告：github.com/kaikkkkkktfufif/ecommerce-rfm-churn", { x: 0.6, y: 6.6, w: 12.1, h: 0.4, fontSize: 14,
-    color: C.accent5, objectName: "结尾仓库" });
+  s = page(S6, "结论与局限");
   s.addNotes(NOTES.结论);
+  const endCards = [
+    ["FaCircleCheck", "主要结论", ["英国客户可分为 4 个客群，聚类质量约为基线的 5 倍", "英国与巴西复购率分别为 72.4% 与 3.0%，平台差异显著",
+      "随机森林流失预测 ROC-AUC 为 0.862", "英国旺季为 9–11 月，巴西高峰在黑色星期五",
+      HM ? "运营工具已在五家真实店铺验证，可处理 3,000 万行以上数据" : "运营工具已在四家真实店铺验证"], C.accent4],
+    ["FaTriangleExclamation", "局限与改进方向", ["UCI 数据年代较早，客户以批发商为主", "尚未在中国大陆电商平台的真实订单上验证", "挽回名单效果需在真实店铺开展 A/B 测试",
+      "工具运行需本机 Python 环境"], C.accent2],
+  ];
+  endCards.forEach(([ic, t, items, col], i) => {
+    const x = 0.6 + i * 6.15;
+    panel(s, x, 1.75, 5.95, 5.0, `结尾卡${i + 1}`);
+    badge(s, x + 0.35, 2.0, 0.6, ic, col, i ? "!" : "✓", `结尾卡${i + 1}_图标`);
+    T(s, t, { x: x + 1.15, y: 2.0, w: 4.5, h: 0.6, fontSize: 20, bold: true, color: C.text2, valign: "middle", objectName: `结尾卡${i + 1}_标题` });
+    bullets(s, items, x + 0.4, 2.9, 5.2, 3.7, 15, `结尾卡${i + 1}_内容`);
+  });
 
-  s = pres.addSlide({ masterName: "COVER", sectionTitle: "总结" });
+  s = pres.addSlide({ masterName: "LIGHT", sectionTitle: "总结" });
   s.addNotes(NOTES.致谢);
-  T(s, "谢谢！", { x: 0.7, y: 2.3, w: 11.9, h: 1.3, fontSize: 54, bold: true, color: C.background1, objectName: "致谢" });
-  T(s, "敬请各位老师和同学批评指正", { x: 0.7, y: 3.7, w: 11.9, h: 0.6, fontSize: 22, color: C.background2, objectName: "致谢副" });
-  T(s, "github.com/kaikkkkkktfufif/ecommerce-rfm-churn", { x: 0.7, y: 5.4, w: 11.9, h: 0.4, fontSize: 15, color: C.accent6, objectName: "致谢仓库" });
+  T(s, "感谢聆听", { x: 0.9, y: 2.0, w: 7.0, h: 1.2, fontSize: 52, bold: true, color: C.text2, objectName: "致谢" });
+  s.addShape(pres.shapes.LINE, { x: 0.9, y: 3.4, w: 1.2, h: 0, line: { color: C.accent2, width: 3 }, objectName: "致谢短线" });
+  T(s, "请各位老师与同学批评指正", { x: 0.9, y: 3.6, w: 7.0, h: 0.6, fontSize: 22, color: "4A5A5A", objectName: "致谢副" });
+  T(s, "罗祺骞 ｜ 游泓柯　·　数据科学导论 · 澳门城市大学", { x: 0.9, y: 4.6, w: 7.0, h: 0.4, fontSize: 14, color: "6B7B7B", objectName: "致谢成员" });
+  panel(s, 9.0, 1.6, 3.4, 4.1, "致谢二维码_底");
+  s.addImage({ path: path.join(FIG, "12_GitHub二维码.png"), x: 9.35, y: 1.85, w: 2.7, h: 2.7, altText: "GitHub 二维码", objectName: "致谢二维码" });
+  T(s, [{ text: "扫码查看 GitHub 项目", options: { bold: true, color: C.text2, breakLine: true } },
+    { text: "代码 · 报告 · 运营工具 · 演示视频", options: { fontSize: 11, color: "6B7B7B" } }],
+    { x: 9.0, y: 4.7, w: 3.4, h: 0.85, fontSize: 14, align: "center", valign: "middle", objectName: "致谢二维码说明" });
+  T(s, "github.com/kaikkkkkktfufif/ecommerce-rfm-churn", { x: 8.3, y: 5.95, w: 4.8, h: 0.35, fontSize: 12, color: C.accent1, align: "center", objectName: "致谢仓库" });
 
   await pres.writeFile({ fileName: OUT });
   if (APPLY_THEME) {
@@ -615,6 +652,6 @@ async function build() {
 (async () => {
   await loadIcons(["FaArrowTrendUp", "FaBullseye", "FaUserMinus", "FaDatabase", "FaFlask", "FaChartLine", "FaBroom", "FaLayerGroup",
     "FaUserClock", "FaUserTie", "FaBullhorn", "FaHeadset", "FaBoxesStacked", "FaLockOpen", "FaRotate", "FaMagnifyingGlass", "FaStairs",
-    "FaScaleBalanced", "FaShieldHalved", "FaRobot", "FaCheck", "FaXmark"]);
+    "FaScaleBalanced", "FaShieldHalved", "FaRobot", "FaCheck", "FaXmark", "FaPlus", "FaFolderOpen", "FaCircleCheck", "FaTriangleExclamation"]);
   await build();
 })();
