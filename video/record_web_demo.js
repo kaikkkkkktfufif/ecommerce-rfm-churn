@@ -116,6 +116,23 @@ async function segment(browser, name, fn) {
     await scrollTo("#mInfo");
     await point(page.locator("#mInfo"));
     await wait(2.5);
+    m("analysis");  // 新增的“模型分析”：选 K、雷达图、ROC、混淆矩阵、季节规律、预测检验、地区对比
+    await scrollTo(".sec", 1.5);
+    await point(page.locator("#cK"));
+    await wait(2);
+    await point(page.locator("#cRadar"));
+    await wait(2);
+    await scrollTo("#cRoc", 1.2);
+    await point(page.locator("#cmBox .cm"));
+    await wait(2.5);
+    await scrollTo("#cMonth", 1.2);
+    await point(page.locator("#cWeek"));
+    await wait(2.5);
+    await scrollTo("#cTrend", 1.2);
+    await point(page.locator("#cFc"));
+    await wait(2.5);
+    await scrollTo("#regRow", 1.2);
+    await wait(2.5);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" }));
     await wait(1.2);
     m("download");
@@ -155,7 +172,15 @@ async function segment(browser, name, fn) {
     await wait(2.5);
     await scrollTo("#mInfo");
     await point(page.locator("#mInfo"));
-    await wait(3);
+    await wait(2);
+    m("analysis");
+    await scrollTo(".sec", 1.5);
+    await wait(2);
+    await scrollTo("#cRoc", 1.2);
+    await point(page.locator("#cmBox .cm"));
+    await wait(2.5);
+    await scrollTo("#cMonth", 1.2);
+    await wait(2.5);
   });
 
   await browser.close();

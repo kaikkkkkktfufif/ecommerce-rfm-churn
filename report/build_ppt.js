@@ -67,7 +67,7 @@ async function build() {
   pres.defineSlideMaster({ title: "COVER", background: { color: C.text2 }, objects: [] });
   pres.defineSlideMaster({
     title: "CONTENT",
-    background: { color: C.background1 },
+    background: { color: C.background2 },
     objects: [
       { placeholder: { options: { name: "title", type: "title", x: 0.6, y: 0.68, w: 12.1, h: 0.8, fontSize: 30, bold: true,
         color: C.text2, valign: "middle", align: "left", margin: 0 }, text: "" } },
@@ -119,9 +119,20 @@ async function build() {
         objectName: name + "_号" });
     }
   }
+  // 卡片：默认白底 + 柔和阴影（每次新建阴影对象，pptxgenjs 会改写传入的对象）
   function panel(s, x, y, w, h, name, fill) {
-    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w, h, fill: { color: fill || C.background2 }, line: { type: "none" },
-      rectRadius: 0.08, objectName: name });
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w, h, fill: { color: fill || C.background1 }, line: { type: "none" },
+      rectRadius: 0.1, shadow: { type: "outer", color: "0F3D3E", opacity: 0.10, blur: 10, offset: 2, angle: 90 }, objectName: name });
+  }
+  // 章节过渡页：深色底、大号编号
+  function divider(num, title, desc, file) {
+    const s = pres.addSlide({ masterName: "COVER", sectionTitle: title });
+    T(s, num, { x: 0.7, y: 1.5, w: 3.5, h: 1.6, fontSize: 96, bold: true, color: C.accent2, objectName: "章节号" });
+    T(s, title, { x: 0.7, y: 3.2, w: 6.4, h: 0.9, fontSize: 40, bold: true, color: C.background1, objectName: "章节名" });
+    T(s, desc, { x: 0.7, y: 4.2, w: 6.2, h: 1.2, fontSize: 18, color: "C9D9D7", objectName: "章节说明" });
+    if (file) img(s, file, 7.6, 1.3, 5.2, 4.9, "章节配图", { frame: true, alignTop: false });
+    if (NOTES["章节" + num]) s.addNotes(NOTES["章节" + num]);
+    return s;
   }
   function stat(s, x, y, w, big, label, color, name) {
     panel(s, x, y, w, 1.4, name + "_底");
@@ -133,8 +144,8 @@ async function build() {
       { x, y, w, h, fontSize: size, color: C.text1, valign: "top", paraSpaceAfter: 10, margin: 0, isTextBox: true, objectName: name });
   }
   const hdr = (t) => ({ text: t, options: { bold: true, color: C.background1, fill: { color: C.text2 }, valign: "middle" } });
-  const tableOpt = (o) => ({ fontSize: 13, color: C.text1, border: { type: "solid", pt: 0.75, color: "D5DEDD" }, valign: "middle",
-    margin: [4, 6, 4, 6], ...o });
+  const tableOpt = (o) => ({ fontSize: 13, color: C.text1, fill: { color: "FFFFFF" }, border: { type: "solid", pt: 0.75, color: "D5DEDD" },
+    valign: "middle", margin: [4, 6, 4, 6], ...o });
   const axis = () => ({
     catAxisLabelColor: "4A5A5A", valAxisLabelColor: "4A5A5A", catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-lt",
     catAxisLabelFontSize: 12, valAxisLabelFontSize: 11, dataLabelFontFace: "+mn-lt", dataLabelFontSize: 12,
@@ -151,9 +162,14 @@ async function build() {
   T(s, "基于电商数据的\n用户行为分析与客群分群", { x: 0.7, y: 1.8, w: 6.6, h: 2.0, fontSize: 36, bold: true, color: C.background1,
     valign: "middle", objectName: "封面标题" });
   T(s, "RFM 客群分群 · 流失预测 · 时间序列备货预警", { x: 0.7, y: 3.95, w: 6.4, h: 0.45, fontSize: 17, color: C.background2, objectName: "封面副标题" });
-  T(s, [{ text: "澳门城市大学", options: { breakLine: true } }, { text: "罗祺骞（分群主线）　游泓柯（预测主线）" }],
-    { x: 0.7, y: 5.0, w: 6.4, h: 0.85, fontSize: 15, color: C.background1, paraSpaceAfter: 4, objectName: "封面成员" });
-  T(s, "github.com/kaikkkkkktfufif/ecommerce-rfm-churn", { x: 0.7, y: 6.15, w: 6.4, h: 0.35, fontSize: 13, color: C.accent5, objectName: "封面仓库" });
+  [[HM ? "5 家" : "4 家", "真实店铺验证"], [HM ? "3,179 万行" : "9 万客户", "最大测试规模"], ["0.862", "流失预测 AUC"]].forEach(([v, l], i) => {
+    const x = 0.7 + i * 2.15;
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 4.65, w: 2.0, h: 1.0, fill: { color: "1B5354" }, line: { type: "none" }, rectRadius: 0.1, objectName: `封面数字${i + 1}_底` });
+    T(s, v, { x: x + 0.15, y: 4.72, w: 1.75, h: 0.5, fontSize: 22, bold: true, color: C.accent6, objectName: `封面数字${i + 1}` });
+    T(s, l, { x: x + 0.15, y: 5.2, w: 1.75, h: 0.35, fontSize: 12, color: "C9D9D7", objectName: `封面数字${i + 1}_说明` });
+  });
+  T(s, "澳门城市大学　罗祺骞（分群主线）　游泓柯（预测主线）", { x: 0.7, y: 5.95, w: 6.6, h: 0.4, fontSize: 14, color: C.background1, objectName: "封面成员" });
+  T(s, "github.com/kaikkkkkktfufif/ecommerce-rfm-churn", { x: 0.7, y: 6.4, w: 6.4, h: 0.35, fontSize: 13, color: C.accent5, objectName: "封面仓库" });
   img(s, "07_网页版_运营看板.png", 7.6, 1.2, 5.2, 5.1, "封面_运营看板", { frame: true, alignTop: false });
   s.addNotes(NOTES.封面);
 
@@ -180,6 +196,7 @@ async function build() {
 
   // ================= 01 研究背景 =================
   pres.addSection({ title: "研究背景与目标" });
+  divider("01", "研究背景与目标", "电商运营的三个现实问题，以及我们提出的研究问题", null);
   s = page(S1, "研究背景：电商运营面临的三个问题",
     "电商运营普遍面临三个问题：获客成本上升、营销资源分配不精准、客户流失难以及时发现。据此我们提出三个研究问题：客户由哪些群体构成，哪些客户可能流失，以及销售何时出现高峰。");
   const pains = [
@@ -220,20 +237,26 @@ async function build() {
 
   // ================= 02 数据与方法 =================
   pres.addSection({ title: "数据与方法" });
+  divider("02", "数据与方法", "五家真实店铺的数据，以及从清洗到预测的四步方法", "09_原始订单表节选.png");
   s = page(S2, "数据来源与筛选",
     "我们对多份公开数据进行了评估。英国 UCI 与巴西 Olist 作为主分析数据；CDNOW 与台湾大丰超市用于外部验证。阿里天池的淘宝数据需登录认证，且缺少金额字段；另一份来源不明的“中国电商订单数据”经检验为程序生成的数据，均未采用。");
-  const G = { text: "采用", options: { bold: true, color: C.accent4 } }, R0 = { text: "未采用", options: { bold: true, color: C.accent3 } };
-  const dsRows = [
-    [hdr("数据集"), hdr("来源与获取方式"), hdr("结论"), hdr("用途 / 原因")],
-    ["英国 UCI Online Retail II", "UCI 公开数据，免登录下载", G, "主数据集（礼品批发，2009–2011）"],
-    ["巴西 Olist", "GitHub 公开镜像", G, "零售平台，跨平台对比"],
-    ["美国 CDNOW", "论文作者公开发布", G, "外部验证：未参与建模的网店"],
-    ["台湾大丰（Ta Feng）超市", "MIT 许可的公开副本", G, "中文地区真实交易，含年龄段"],
-    ...(HM ? [["H&M 服装零售", "Kaggle 比赛数据的公开副本", G, `大规模测试（${Math.round(HM.rows / 1e4).toLocaleString("en-US")} 万行）`]] : []),
-    ["淘宝用户行为（阿里天池）", "需登录并完成学生认证", R0, "无法直接获取；仅有行为记录，无金额"],
-    ["“中国电商订单数据”", "来源不明的 CSV 文件", R0, "分布高度均匀，判定为程序生成"],
+  const srcs = [
+    [true, "英国 UCI Online Retail II", "主数据集 · 礼品批发 · 2009–2011 · 免登录"],
+    [true, "巴西 Olist", "零售平台 · 跨平台对比 · GitHub 公开镜像"],
+    [true, "美国 CDNOW", "外部验证 · 未参与建模的网店 · 论文作者公开"],
+    [true, "台湾大丰（Ta Feng）超市", "外部验证 · 中文地区真实交易 · 含年龄段"],
+    ...(HM ? [[true, "H&M 服装零售", `大规模测试 · ${Math.round(HM.rows / 1e4).toLocaleString("en-US")} 万行 · Kaggle 数据公开副本`]] : []),
+    [false, "淘宝用户行为（阿里天池）", "需登录与学生认证；仅有行为记录，无金额"],
+    [false, "“中国电商订单数据”", "来源不明；分布高度均匀，判定为程序生成"],
   ];
-  s.addTable(dsRows, tableOpt({ x: 0.6, y: 1.8, w: 8.3, colW: [2.35, 2.2, 0.85, 2.9], rowH: 0.56, fontSize: 12.5 }));
+  const rh = HM ? 0.66 : 0.76;
+  srcs.forEach(([ok, n, d], i) => {
+    const y = 1.75 + i * (rh + 0.08);
+    panel(s, 0.6, y, 8.3, rh, `数据${i + 1}_底`);
+    badge(s, 0.78, y + (rh - 0.46) / 2, 0.46, ok ? "FaCheck" : "FaXmark", ok ? C.accent4 : C.accent3, ok ? "✓" : "✗", `数据${i + 1}`);
+    T(s, n, { x: 1.4, y, w: 3.1, h: rh, fontSize: 15, bold: true, color: C.text2, valign: "middle", objectName: `数据${i + 1}_名` });
+    T(s, d, { x: 4.5, y, w: 4.25, h: rh, fontSize: 12.5, color: ok ? "4A5A5A" : C.accent3, valign: "middle", objectName: `数据${i + 1}_说明` });
+  });
   img(s, "08_天池点下载后.png", 9.25, 1.8, 3.45, 3.0, "天池登录截图", { frame: true, caption: "阿里天池：未登录无法下载" });
   panel(s, 9.25, 5.45, 3.45, 1.25, "数据核验_底");
   T(s, [{ text: "数据核验", options: { bold: true, color: C.accent3, breakLine: true } },
@@ -279,6 +302,7 @@ async function build() {
 
   // ================= 03 研究结果 =================
   pres.addSection({ title: "研究结果" });
+  divider("03", "研究结果", "客户分群、跨平台对比、流失预测与时间规律", "02_客群雷达图.png");
   s = page(S3, "英国客户可划分为四个客群",
     "RFM 经对数变换与标准化后进行 K-Means 聚类，轮廓系数确定 K = 4。流失风险客户占 25.2%，其历史购买较多但近半年未再购买，是挽回工作的重点对象。");
   img(s, "02_客群雷达图.png", 0.6, 1.7, 5.4, 5.1, "客群雷达图", { alignTop: false });
@@ -338,6 +362,7 @@ async function build() {
     "加入 7 个新特征后，随机森林 AUC 由 0.848 提升至 0.862",
     "XGBoost 基本无变化，新特征的作用需审慎看待",
   ], 0.6, 3.6, 5.9, 3.0, 15, "流失要点");
+  panel(s, 6.75, 1.65, 6.0, 5.2, "重要性图_底");
   s.addChart(pres.charts.BAR, [{ name: "重要性", labels: ["复购率", "R", "M", "F", "平均购买间隔", "购买间隔标准差", "商品种类数"],
     values: [0.296, 0.135, 0.112, 0.090, 0.084, 0.073, 0.068] }],
   { x: 6.9, y: 1.7, w: 5.8, h: 5.1, barDir: "bar", chartColors: [H.accent1], showValue: true, dataLabelPosition: "outEnd",
@@ -365,6 +390,7 @@ async function build() {
 
   s = page(S3, "销量预测与备货预警",
     "Holt-Winters 的预测误差最低。在 2011 年 45 个时间点的回测中，以去年同期涨幅为依据的预警正确 3 次，优于 Holt-Winters 的 1 次。建议日常补货采用 Holt-Winters，季度备货参考去年同期。");
+  panel(s, 0.6, 1.65, 5.6, 5.1, "MAPE图_底");
   s.addChart(pres.charts.BAR, [{ name: "MAPE", labels: ["Holt-Winters", "SARIMA", "上周同一天"], values: [26.7, 33.9, 33.9] }],
     { x: 0.6, y: 1.7, w: 5.6, h: 5.0, barDir: "col", chartColors: [H.accent1], showValue: true, dataLabelPosition: "outEnd",
       dataLabelFormatCode: "0.0\"%\"", valAxisLabelFormatCode: "0\"%\"", valAxisMaxVal: 40, showLegend: false,
@@ -382,6 +408,7 @@ async function build() {
 
   // ================= 04 工具化与迭代 =================
   pres.addSection({ title: "工具化与迭代" });
+  divider("04", "工具化与迭代", "把研究方法做成任何店铺都能使用的网页版运营助手", "07_网页版_运营看板.png");
   if (FULL) { // 15 分钟版不放这一页，要点并入其他页和备注
   s = page(S4, "应用场景：面向店铺不同岗位",
     "研究成果被整理为运营工具，服务店铺中的不同岗位：管理者查看总览，营销人员按客群制定策略，客服按挽回名单回访，采购人员依据备货预警安排进货。");
@@ -439,30 +466,39 @@ async function build() {
   T(s, "备货预警可回看任一历史日期，检验当时的预警是否准确；数据含年龄、性别等属性时，自动生成各客群的属性画像。",
     { x: 0.85, y: 6.15, w: 11.6, h: 0.65, fontSize: 14, valign: "middle", objectName: "看板二_说明" });
 
-  // 迭代过程（两页）
-  const iterRows = (rows) => [
-    [hdr("阶段"), hdr("发现的问题"), hdr("改进措施"), hdr("效果"), hdr("遗留缺陷")],
-    ...rows.map(([a, b, c, d, e]) => [{ text: a, options: { bold: true, color: C.text2 } }, b, c,
-      { text: d, options: { color: C.accent4 } }, { text: e, options: { color: C.accent3 } }]),
-  ];
-  s = page(S4, "迭代过程（一）：方法与数据",
-    "项目以 GitHub 开源半成品为起点，经过多轮“发现问题、改进、再验证”的迭代。前四轮迭代分别解决了聚类方法、数据清洗、通用性和外部验证问题，每轮也保留了尚未解决的缺陷。");
-  s.addTable(iterRows([
-    ["1 基线复现与改进", "R、F、M 分别聚类且未取对数，99.7% 客户落入同一等级；肘部法误纳入客户编号", "对数变换与标准化后三维 K-Means，以轮廓系数选 K", "CH 指数 1,006 → 4,998，客群规模均衡", "仅用 RFM 三维；K-Means 对非球形簇刻画有限"],
-    ["2 数据清洗修正", "时间序列出现异常峰值：被取消的原订单未删除（6,091 行，£612,901）", "取消记录与原订单一一抵消，重算全部结果", "71 个关键数字重新核对，全部一致", "部分退货不删除，仅以退货率特征反映"],
-    ["3 通用化", "字段名、日期与文件格式写死，无法用于其他店铺", "配置化字段映射与自动识别；兼容 GBK、货币符号、无表头等格式", "13 项格式与容错测试全部通过", "使用前需安装 Python 环境"],
-    ["4 外部验证", "仅在课题数据上验证；沉睡客户占多数时“活跃”判定失真", "引入 CDNOW、Ta Feng；“活跃”改为流失窗口内的绝对标准；增加属性画像", "无需改代码即可运行，AUC 0.823 / 0.735", "尚未在中国大陆电商真实订单上验证"],
-  ]), tableOpt({ x: 0.6, y: 1.75, w: 12.1, colW: [1.75, 3.05, 3.0, 2.15, 2.15], rowH: [0.45, 1.15, 1.15, 1.15, 1.15], fontSize: 12.5 }));
+  s = page(S4, "运营看板（三）：模型分析");
+  img(s, "11_看板_模型分析_上.png", 0.6, 1.7, 6.0, 5.1, "看板_模型分析上", { frame: true, caption: "选 K 曲线、RFM 雷达图、ROC 曲线、混淆矩阵" });
+  img(s, "11_看板_模型分析_下.png", 6.75, 1.7, 5.95, 5.1, "看板_模型分析下", { frame: true, caption: "月度与星期规律、趋势分解、预测检验" });
 
-  s = page(S4, "迭代过程（二）：可信度、易用性与规模",
-    "后续迭代关注结果可信度、使用门槛与数据规模：增加 A/B 检验工具，先后开发桌面版与网页版界面，并以大规模真实数据检验性能。");
-  s.addTable(iterRows([
-    ["5 结果可信度", "挽回名单的实际效果缺乏检验手段", "开发 A/B 检验工具，以 UCI 历史数据做 A/A 检验", "两组均未干预时 p = 0.236，无误报", "每组 567 人，少于检测 5 个百分点提升所需的 1,383 人"],
-    ["6 桌面版界面", "需编写配置、执行命令，非技术人员难以使用", "桌面图形界面，选择文件后自动识别字段", "四家店铺字段识别全部正确", "布局拥挤，结果只能在 Excel 中查看"],
-    ["7 网页版界面", "桌面界面不直观，缺少可视化", "重构为网页版运营助手：拖入订单表、交互式看板", "浏览器中完成四家店铺全流程，6 项接口测试通过", "仍需本机 Python 环境；暂不支持多人共享"],
-    ...(HM ? [["8 大规模数据", "测试前排查出三处瓶颈：逐行解析日期、客户数超出 Excel 行数上限、全量训练耗时长", "重复值只转换一次；分层抽样 20 万人训练；Excel 保留前 10 万行，完整名单另存 CSV",
-      `${Math.round(HM.seconds / 60)} 分钟完成；原有店铺结果逐行一致`, "大店模型基于抽样训练；H&M 价格为缩放值"]] : []),
-  ]), tableOpt({ x: 0.6, y: 1.75, w: 12.1, colW: [1.75, 3.05, 3.0, 2.15, 2.15], rowH: [0.45, ...Array(HM ? 4 : 3).fill(1.15)], fontSize: 12.5 }));
+  // 迭代过程：每轮一张卡片（问题 → 改进 → 效果 → 遗留缺陷），三页
+  const ITERS = [
+    ["基线复现与改进", "R、F、M 分别聚类且未取对数，99.7% 客户落入同一等级", "对数变换 + 三维 K-Means，轮廓系数选 K", "CH 指数 1,006 → 4,998", "仅用 RFM 三个维度"],
+    ["数据清洗修正", "时间序列出现异常峰值：被取消的原订单未删除", "取消记录与原订单一一抵消，重算全部结果", "71 个关键数字核对一致", "部分退货仅以退货率反映"],
+    ["通用化", "字段名、日期与文件格式写死，无法用于其他店铺", "配置化字段映射与自动识别，兼容多种导出格式", "13 项格式与容错测试通过", "使用前需安装 Python"],
+    ["外部验证", "仅在课题数据上验证；“活跃”判定在部分店铺失真", "引入 CDNOW、Ta Feng；“活跃”改为绝对标准", "无需改代码，AUC 0.823 / 0.735", "未在中国大陆电商平台验证"],
+    ["结果可信度", "挽回名单的实际效果缺乏检验手段", "A/B 检验工具 + 历史数据 A/A 检验", "p = 0.236，未出现误报", "样本量不足，需真实投放"],
+    ["桌面版界面", "需编写配置、执行命令，非技术人员难以使用", "桌面图形界面，选择文件后自动识别字段", "四家店铺字段识别全部正确", "布局拥挤，结果仅在 Excel"],
+    ["网页版界面", "桌面界面不直观，缺少可视化", "网页版运营助手：拖入订单表、交互式看板", "四家店铺全流程走通，6 项接口测试通过", "仍需本机 Python 环境"],
+    ...(HM ? [["大规模数据", "测试前排查出三处瓶颈：日期解析、Excel 行数、全量训练", "唯一值转换、分层抽样训练、完整名单另存 CSV", `${fmtN(HM.rows)} 行约 ${Math.round(HM.seconds / 60)} 分钟完成`, "大店模型基于抽样训练"]] : []),
+    ["看板加入模型分析", "看板只给结论，使用者看不到结论的依据", "看板新增“模型分析”：选 K、ROC、混淆矩阵、季节规律等", "每家店铺自动生成，无需写代码", "截断数据会使预测检验误差偏大（已加提示）"],
+  ];
+  const ITER_TITLES = ["迭代过程（一）：让结果正确、方法通用", "迭代过程（二）：让结果可信、工具可用", "迭代过程（三）：让工具好用、可扩展"];
+  for (let g = 0; g < 3; g++) {
+    const part = ITERS.slice(g * 3, g * 3 + 3);
+    if (!part.length) break;
+    s = page(S4, ITER_TITLES[g]);
+    part.forEach(([name, q, fix, eff, gap], k) => {
+      const n = g * 3 + k + 1, x = 0.6 + k * 4.1, y = 1.75, w = 3.85, h = 5.0;
+      panel(s, x, y, w, h, `迭代${n}_底`);
+      badge(s, x + 0.3, y + 0.3, 0.62, null, n <= 2 ? C.accent2 : n <= 5 ? C.accent1 : C.text2, String(n), `迭代${n}`);
+      T(s, name, { x: x + 1.08, y: y + 0.3, w: w - 1.3, h: 0.62, fontSize: 18, bold: true, color: C.text2, valign: "middle", objectName: `迭代${n}_名` });
+      [["发现的问题", q, C.accent3], ["改进措施", fix, C.text2], ["效果", eff, C.accent4], ["遗留缺陷", gap, "8A6D3B"]].forEach(([lab, txt, col], r) => {
+        const yy = y + 1.15 + r * 0.95;
+        T(s, lab, { x: x + 0.3, y: yy, w: w - 0.6, h: 0.3, fontSize: 12, bold: true, color: col, objectName: `迭代${n}_${lab}` });
+        T(s, txt, { x: x + 0.3, y: yy + 0.3, w: w - 0.6, h: 0.62, fontSize: 13, color: C.text1, objectName: `迭代${n}_${lab}内容` });
+      });
+    });
+  }
 
   if (FULL) { // 15 分钟版不放这一页，要点并入其他页和备注
   s = page(S4, "界面演进：从桌面窗口到网页看板",
@@ -496,6 +532,7 @@ async function build() {
 
   // ================= 05 开源与协作 =================
   pres.addSection({ title: "开源与协作" });
+  divider("05", "开源与协作", "GitHub 开源、人机协作与研究心得", "08_GitHub_仓库首页.png");
   s = page(S5, "GitHub 开源：基于开源，回馈开源",
     "项目以 GitHub 上的开源半成品为起点，全部代码、数据说明、报告与工具均已在 GitHub 公开。任何人均可下载代码，复现报告中的全部数字。");
   img(s, "08_GitHub_仓库首页.png", 0.6, 1.75, 7.1, 4.75, "仓库首页截图", { frame: true, caption: "本项目：kaikkkkkktfufif/ecommerce-rfm-churn" });
@@ -578,6 +615,6 @@ async function build() {
 (async () => {
   await loadIcons(["FaArrowTrendUp", "FaBullseye", "FaUserMinus", "FaDatabase", "FaFlask", "FaChartLine", "FaBroom", "FaLayerGroup",
     "FaUserClock", "FaUserTie", "FaBullhorn", "FaHeadset", "FaBoxesStacked", "FaLockOpen", "FaRotate", "FaMagnifyingGlass", "FaStairs",
-    "FaScaleBalanced", "FaShieldHalved", "FaRobot"]);
+    "FaScaleBalanced", "FaShieldHalved", "FaRobot", "FaCheck", "FaXmark"]);
   await build();
 })();
