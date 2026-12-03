@@ -50,6 +50,21 @@ pres.defineSlideMaster({
   slideNumber: { x: 12.25, y: 7.02, w: 0.45, h: 0.28, fontSize: 9, color: "8A94A3", align: "right" },
 });
 
+// ---------- 图标（深蓝圆底白色线条图标；没有图标库时自动省略） ----------
+const ICONS = {};
+(function loadIcons(names) {
+  try {
+    const React = require("react"), RDS = require("react-dom/server"), fa = require("react-icons/fa6");
+    const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "icons-"));
+    for (const n of names) fs.writeFileSync(path.join(dir, n + ".svg"),
+      RDS.renderToStaticMarkup(React.createElement(fa[n], { color: "#FFFFFF", size: 256 })).replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"'));
+    fs.writeFileSync(path.join(dir, "conv.py"), "import sys,glob,pymupdf\nfor f in glob.glob(sys.argv[1]+'/*.svg'):\n    pymupdf.open(f,filetype='svg')[0].get_pixmap(alpha=True).save(f[:-4]+'.png')\n");
+    execSync(`"${process.env.PYTHON || "python"}" -I "${path.join(dir, "conv.py")}" "${dir}"`, { stdio: "ignore" });
+    for (const n of names) ICONS[n] = "image/png;base64," + fs.readFileSync(path.join(dir, n + ".png")).toString("base64");
+  } catch (e) { console.log("（没有图标库，图标省略：" + e.message.split("\n")[0] + "）"); }
+})(["FaUsers", "FaGlobe", "FaUserClock", "FaCalendarDays", "FaRocket", "FaMagnifyingGlass", "FaChartColumn", "FaScrewdriverWrench",
+  "FaCircleCheck", "FaBug", "FaShieldHalved", "FaScaleBalanced"]);
+
 // ---------- 小工具 ----------
 const SECTIONS = new Set();
 const sec = (name) => { if (!SECTIONS.has(name)) { pres.addSection({ title: name }); SECTIONS.add(name); } return name; };
@@ -61,6 +76,7 @@ function slide(tracker, title, source) {
   s.addText(title, { placeholder: "title" });
   if (source) T(s, "来源：" + source, { x: 0.6, y: 7.02, w: 11.2, h: 0.28, fontSize: 9, color: "8A94A3", objectName: "来源" });
   if (NOTES[title]) s.addNotes(NOTES[title]);
+  else if (tracker.startsWith("附录")) s.addNotes("备用页：答辩时不主动讲解；老师问到相关内容时翻到这一页，按图下说明回答。");
   else console.log("（缺少备注）" + title);
   return s;
 }
@@ -104,6 +120,10 @@ const axis = (o = {}) => ({
   titleFontFace: "+mn-lt", titleColor: H.dk2, titleFontSize: 12, showLegend: false, ...o,
 });
 const B = (t) => ({ text: t, options: { bold: true } });
+function icon(s, name, x, y, d, fill, label) {
+  s.addShape(pres.shapes.OVAL, { x, y, w: d, h: d, fill: { color: fill || H.dk2 }, line: { type: "none" }, objectName: label + "_圆" });
+  if (ICONS[name]) s.addImage({ data: ICONS[name], x: x + d * 0.25, y: y + d * 0.25, w: d * 0.5, h: d * 0.5, altText: label, objectName: label + "_图标" });
+}
 const HL = (t) => ({ text: t, options: { bold: true, color: H.accent3 } });
 
 const P1 = "研究问题与方法", P2 = "研究发现", P3 = "从研究到工具", P4 = "验证与总结";
@@ -141,7 +161,7 @@ T(s, [{ text: "可复现", options: { bold: true, color: C.text2, breakLine: tru
 
 // ================= 3 执行摘要 =================
 s = slide("执行摘要", "五点结论：客户可分群、流失可预警、销售有规律，方法已落地为可迁移的工具",
-  "outputs/tables/02–05；外部验证与压力测试见第 20–21 页");
+  "outputs/tables/02–05；外部验证与压力测试见第 22–23 页");
 const sumRows = [
   ["客户结构", [B("英国客户可分为 4 个客群；"), HL("25.2%"), { text: " 为“流失风险客户”：买过多次，但已半年未再购买。" }]],
   ["平台差异", [B("同一方法，结论因平台而异："), { text: "英国复购率 " }, HL("72.4%"), { text: "，巴西仅 " }, HL("3.0%"), { text: "；前者应重留存，后者应重促成第二单。" }]],
@@ -151,7 +171,7 @@ const sumRows = [
 ];
 sumRows.forEach(([k, txt], i) => {
   const y = 1.85 + i * 0.98;
-  T(s, String(i + 1).padStart(2, "0"), { x: 0.6, y, w: 0.6, h: 0.8, fontSize: 20, bold: true, color: H.accent2, valign: "middle", objectName: `摘要${i + 1}_号` });
+  icon(s, ["FaUsers", "FaGlobe", "FaUserClock", "FaCalendarDays", "FaRocket"][i], 0.62, y + 0.12, 0.56, i === 4 ? H.accent3 : H.dk2, `摘要${i + 1}`);
   T(s, k, { x: 1.25, y, w: 1.6, h: 0.8, fontSize: 15, bold: true, color: C.text2, valign: "middle", objectName: `摘要${i + 1}_名` });
   T(s, txt, { x: 3.0, y, w: 9.7, h: 0.8, fontSize: 14, valign: "middle", objectName: `摘要${i + 1}_内容` });
   if (i < sumRows.length - 1) s.addShape(pres.shapes.LINE, { x: 0.6, y: y + 0.89, w: 12.1, h: 0, line: { color: RULE, width: 0.75 }, objectName: `摘要${i + 1}_线` });
@@ -160,11 +180,12 @@ sumRows.forEach(([k, txt], i) => {
 // ================= 4 汇报结构 =================
 s = slide("汇报结构", "汇报按“发现问题 → 研究方法 → 研究发现 → 产品化 → 验证”的顺序展开");
 [[P1, "三个运营痛点、中期意见带来的调整、五个数据集、方法设计", "第 5–8 页"],
-  [P2, "客户分群与基线对比、跨平台差异、流失预测、时间规律与备货", "第 9–15 页"],
-  [P3, "运营助手如何服务四类岗位；九轮迭代与三个关键突破", "第 16–19 页"],
-  [P4, "外部店铺验证、大规模压力测试、人机协作、结论与局限", "第 20–23 页"]].forEach(([t, d, p], i) => {
+  [P2, "客户分群与基线对比、跨平台差异、流失预测与模型评估、时间规律与备货", "第 9–17 页"],
+  [P3, "运营助手如何服务四类岗位；九轮迭代与三个关键突破", "第 18–21 页"],
+  [P4, "外部店铺验证、大规模压力测试、人机协作、结论与局限；附录为全部图表", "第 22–25 页"]].forEach(([t, d, p], i) => {
   const x = 0.6 + i * 3.08;
-  T(s, String(i + 1).padStart(2, "0"), { x, y: 2.0, w: 2.9, h: 0.7, fontSize: 30, bold: true, color: i === 1 ? H.accent3 : H.accent2, objectName: `结构${i + 1}_号` });
+  icon(s, ["FaMagnifyingGlass", "FaChartColumn", "FaScrewdriverWrench", "FaCircleCheck"][i], x, 2.0, 0.62, i === 1 ? H.accent3 : H.dk2, `结构${i + 1}`);
+  T(s, String(i + 1).padStart(2, "0"), { x: x + 0.8, y: 2.0, w: 1.5, h: 0.62, fontSize: 26, bold: true, color: i === 1 ? H.accent3 : H.accent2, valign: "middle", objectName: `结构${i + 1}_号` });
   s.addShape(pres.shapes.LINE, { x, y: 2.8, w: 2.85, h: 0, line: { color: H.dk2, width: 2 }, objectName: `结构${i + 1}_线` });
   T(s, t, { x, y: 2.95, w: 2.85, h: 0.45, fontSize: 18, bold: true, color: C.text2, objectName: `结构${i + 1}_名` });
   T(s, d, { x, y: 3.5, w: 2.75, h: 1.4, fontSize: 13, color: H.dk1, objectName: `结构${i + 1}_说明` });
@@ -186,9 +207,9 @@ s = slide(`${P1}｜中期意见`, "中期意见使研究从单一数据集扩展
   "老师反馈（录音 2026-10-16）；中期答辩方案");
 table(s, [
   ["中期老师意见", "我们的调整", "对应页"],
-  ["数据集较单一，应覆盖不同国家和平台", "新增巴西 Olist 零售平台；英、德、法、澳四国对比；另用 3 家外部店铺验证", "第 7、11、20 页"],
-  ["不要只用常用模型和特征", "RFM 之外新增 7 个行为特征；以 GitHub 开源项目为基线对比；增加 A/B 检验工具", "第 10、12–13 页"],
-  ["加入时间维度和时序模型", "季节分解、节日效应、Holt-Winters 与 SARIMA 预测、同比备货预警回测", "第 14–15 页"],
+  ["数据集较单一，应覆盖不同国家和平台", "新增巴西 Olist 零售平台；英、德、法、澳四国对比；另用 3 家外部店铺验证", "第 7、11、22 页"],
+  ["不要只用常用模型和特征", "RFM 之外新增 7 个行为特征；以 GitHub 开源项目为基线对比；增加 A/B 检验工具", "第 10、12–14 页"],
+  ["加入时间维度和时序模型", "季节分解、节日效应、Holt-Winters 与 SARIMA 预测、同比备货预警回测", "第 15–17 页"],
 ], { x: 0.6, y: 1.85, w: 7.9, colW: [2.6, 4.1, 1.2], rowH: [0.45, 0.95, 0.95, 0.95], fontSize: 12.5 });
 head(s, "中期计划的三项产出", 8.95, 1.85, 3.75, "产出标题");
 [["客群画像", "完成：英国 4 群 + 四国、跨平台对比"], ["流失预测模型", "完成：AUC 0.862，新增 7 个特征"], ["运营策略", "完成，并进一步做成网页版运营助手"]].forEach(([t, d], i) => {
@@ -231,19 +252,16 @@ s = slide(`${P1}｜方法`, "四步流程中的四个关键设计，保证结论
 takeaway(s, 0.6, 5.7, 12.1, 0.8, "四个设计分别保证数据正确、聚类有效、预测无泄露、预警可检验，后面每个研究发现都建立在它们之上。", "说明");
 
 // ================= 9 客群 =================
-s = slide(`${P2}｜客户分群`, "四分之一的英国客户处于流失风险：曾经买得多，但已半年未再购买", "outputs/tables/02_UCI客群画像.csv（中位数）");
-s.addChart(pres.charts.BAR, [{ name: "占比", labels: ["沉睡低价值客户", "流失风险客户", "新客户 / 潜力客户", "高价值活跃客户"], values: [33.7, 25.2, 21.1, 20.1] }], {
-  x: 0.6, y: 1.8, w: 5.6, h: 4.0, barDir: "bar", chartColors: [H.accent4, H.accent3, H.accent2, H.dk2], showValue: true, dataLabelPosition: "outEnd",
-  dataLabelFormatCode: '0.0"%"', valAxisHidden: true, valAxisMaxVal: 45, catAxisOrientation: "maxMin", showTitle: true, title: "客户占比（%），共 5,860 人",
-  ...axis({ valGridLine: { style: "none" } }), objectName: "客群占比图" });
+s = slide(`${P2}｜客户分群`, "四分之一的英国客户处于流失风险：曾经买得多，但已半年未再购买", "outputs/tables/02_UCI客群画像.csv（中位数）；outputs/figures/02_客群雷达图.png");
+img(s, "02_客群雷达图.png", 0.6, 1.8, 5.3, 4.35, "客群雷达图", { caption: "各客群 RFM 雷达图（越靠外越好）" });
 table(s, [
-  ["客群", "最近购买", "购买次数", "消费 £", "运营策略"],
-  ["高价值活跃客户", "16 天", "13", "5,005", "VIP 维护"],
-  [HL("流失风险客户"), HL("184 天"), HL("4"), HL("1,449"), HL("召回 + 回访")],
-  ["新客户 / 潜力客户", "23 天", "3", "725", "促成第二单"],
-  ["沉睡低价值客户", "402 天", "1", "269", "低成本群发"],
-], { x: 6.6, y: 1.9, w: 6.1, colW: [1.75, 1.05, 1.0, 0.85, 1.45], rowH: 0.5, fontSize: 12 });
-takeaway(s, 6.6, 4.75, 6.1, 1.05, "流失风险客户的消费中位数是新客户的 2 倍，而沉睡客户价值最低——挽回资源应优先投向这 1,474 人，而非平均发放。");
+  ["客群", "占比", "最近购买", "购买次数", "消费 £", "运营策略"],
+  ["高价值活跃客户", "20.1%", "16 天", "13", "5,005", "VIP 维护"],
+  [HL("流失风险客户"), HL("25.2%"), HL("184 天"), HL("4"), HL("1,449"), HL("召回 + 回访")],
+  ["新客户 / 潜力客户", "21.1%", "23 天", "3", "725", "促成第二单"],
+  ["沉睡低价值客户", "33.7%", "402 天", "1", "269", "低成本群发"],
+], { x: 6.3, y: 1.9, w: 6.4, colW: [1.7, 0.75, 0.95, 0.9, 0.75, 1.35], rowH: 0.5, fontSize: 12 });
+takeaway(s, 6.3, 4.75, 6.4, 1.2, "流失风险客户的消费中位数是新客户的 2 倍，而沉睡客户价值最低——挽回资源应优先投向这 1,474 人，而非平均发放。");
 
 // ================= 10 基线对比 =================
 s = slide(`${P2}｜方法改进`, "改进方法把基线“一档独大”的分层，变成四个规模均衡的客群",
@@ -307,6 +325,18 @@ T(s, [{ text: "如何理解：", options: { bold: true, color: C.text2 } },
   { x: 5.6, y: 4.3, w: 7.1, h: 1.2, fontSize: 12.5, objectName: "AUC解释" });
 takeaway(s, 0.6, 5.95, 12.1, 0.85, "这是离线测试集上的预测能力，不等于实际挽回效果；新特征使随机森林 AUC 提高 0.014，但 XGBoost 未提升，增益应审慎看待。", "注意");
 
+// ================= 12b 模型评估 =================
+s = slide(`${P2}｜模型评估`, "ROC 曲线明显高于随机猜测；测试集 675 个流失客户中识别出 550 个",
+  "outputs/figures/04_ROC曲线.png、04_混淆矩阵.png（测试集 992 人，阈值 0.5）");
+img(s, "04_ROC曲线.png", 0.6, 1.8, 4.6, 4.35, "ROC图", { caption: "ROC 曲线：只用 RFM（虚线）vs 加入 7 个新特征（实线）" });
+img(s, "04_混淆矩阵.png", 5.6, 1.8, 7.1, 3.05, "混淆矩阵图", { caption: "混淆矩阵：左为随机森林，右为 XGBoost" });
+table(s, [
+  ["随机森林（测试集）", "人数", "含义"],
+  ["流失且被识别", HL("550"), "挽回名单中真正需要挽回的人"],
+  ["流失但未被识别", "125", "漏掉的流失客户"],
+  ["留存但被误判为流失", "83", "多发的挽回成本"],
+], { x: 5.6, y: 5.25, w: 7.1, colW: [2.4, 1.0, 3.7], rowH: 0.38, fontSize: 11.5 });
+
 // ================= 13 特征 =================
 s = slide(`${P2}｜流失信号`, "“复购率”是最强的流失信号：流失客户的活跃月份占比只有留存客户的四成",
   "outputs/tables/04_特征重要性.csv、04_流失vs留存特征中位数.csv");
@@ -338,6 +368,16 @@ T(s, [{ text: "6.4 倍", options: { bold: true, color: H.accent3, fontSize: 28, 
   { text: "10.2 倍", options: { bold: true, color: C.text2, fontSize: 22, breakLine: true } }, { text: "当天销售额 / 前 365 天日均", options: { color: GRAY, fontSize: 12 } }],
   { x: 8.0, y: 2.35, w: 4.7, h: 2.2, objectName: "巴西黑五" });
 takeaway(s, 8.0, 4.75, 4.7, 1.35, "英国客户多为批发商，提前在 9–11 月进货，黑五与圣诞当周反而不涨；巴西是普通消费者，黑五是真正的购物节。");
+
+// ================= 14b 季节分解与预测 =================
+s = slide(`${P2}｜季节分解`, "季节分解证实 9–11 月的季节性抬升；预测模型抓住了周内规律，但低估了高峰日",
+  "outputs/figures/05_季节分解.png、05_预测图.png");
+img(s, "05_季节分解.png", 0.6, 1.8, 6.2, 4.3, "季节分解图", { caption: "英国 UCI 日销售额：原始序列、趋势、周季节、残差" });
+img(s, "05_预测图.png", 7.2, 1.8, 5.5, 2.1, "预测图", { caption: "测试期预测对比与未来 30 天预测" });
+T(s, [{ text: "趋势：", options: { bold: true } }, { text: "每年 9–11 月明显抬升，圣诞到年初跌到最低。", options: { breakLine: true } },
+  { text: "周季节：", options: { bold: true } }, { text: "周四最高（比平均高约 £1.2 万），周六几乎不营业。", options: { breakLine: true } },
+  { text: "预测：", options: { bold: true } }, { text: "两个模型都抓住了一周内的起伏，但都低估了个别高峰日；未来 30 天日均约 £3.5 万，未超过预警线（未考虑圣诞停业）。" }],
+  { x: 7.2, y: 4.35, w: 5.5, h: 2.3, fontSize: 12.5, paraSpaceAfter: 6, objectName: "季节说明" });
 
 // ================= 15 预测与备货 =================
 s = slide(`${P2}｜预测与备货`, "短期补货用 Holt-Winters，季度备货用“去年同期涨幅”：回测中后者命中更多",
@@ -463,8 +503,9 @@ head(s, "三点心得", 8.4, 1.85, 4.3, "心得标题");
 [["问题多在真实使用中暴露", "清洗漏洞来自异常峰值，客群误判来自换店，性能瓶颈来自大数据。"],
   ["外部数据必须先核验", "一份看似合适的“中国电商数据”经检验是生成数据。"],
   ["评价模型要兼顾准确与可信", "除 AUC 外，还做了回测、A/A 检验和“模型不可信”提示；AI 生成的结果同样需要核对。"]].forEach(([t, d], i) => {
+  icon(s, ["FaBug", "FaShieldHalved", "FaScaleBalanced"][i], 8.4, 2.45 + i * 1.3, 0.5, H.dk2, `心得${i + 1}`);
   T(s, [{ text: t, options: { bold: true, color: C.text2, breakLine: true } }, { text: d, options: { color: H.dk1, fontSize: 12 } }],
-    { x: 8.4, y: 2.4 + i * 1.3, w: 4.3, h: 1.2, fontSize: 13.5, objectName: `心得${i + 1}` });
+    { x: 9.05, y: 2.4 + i * 1.3, w: 3.65, h: 1.2, fontSize: 13.5, objectName: `心得${i + 1}` });
 });
 
 // ================= 23 结论与局限 =================
@@ -489,6 +530,48 @@ T(s, [{ text: "扫码查看项目", options: { bold: true, color: C.text2, break
   { x: 6.85, y: 4.45, w: 5.8, h: 1.3, fontSize: 13, objectName: "致谢仓库" });
 T(s, "罗祺骞　游泓柯", { x: 0.6, y: 6.2, w: 3.4, h: 0.4, fontSize: 13, color: "C9D3E3", objectName: "致谢成员" });
 s.addNotes(NOTES.致谢);
+
+// ================= 附录：全部图表（备问） =================
+const APX = [
+  ["附录 1｜选 K", "选 K：英国与巴西都在 K ≥ 3 中按轮廓系数选择（英国 K = 4，巴西 K = 3）",
+    [["02_选K_肘部法_轮廓系数.png", "英国 UCI：K = 4 的轮廓系数 0.364"], ["03_Olist选K_肘部法_轮廓系数.png", "巴西 Olist：K = 3 的轮廓系数 0.418"]], "outputs/tables/02_选K结果.csv、03_Olist选K结果.csv"],
+  ["附录 2｜四国对比", "四国对比：德、法客户购买更近、消费更高，但样本量小，仅供参考",
+    [["02_四国RFM分布对比.png", "四国客户 RFM 分布"], ["02_四国客群占比对比.png", "四国客群构成"]], "outputs/tables/02_四国RFM对比.csv、02_四国客群占比.csv"],
+  ["附录 3｜基线对比", "基线对比：改进方法的 CH 指数约为“RFM 总分”方案的 5 倍，群规模更均衡",
+    [["02b_基线vs改进_群人数分布.png", "各方案的群人数分布"], ["02b_基线vs改进_聚类指标.png", "聚类指标对比"]], "outputs/tables/02b_基线vs改进.csv"],
+  ["附录 4｜巴西 Olist", "巴西 Olist：76.5% 是沉睡的一次性用户，四个州之间差别很小",
+    [["03_Olist客群雷达图.png", "Olist 各用户群 RFM 雷达图"], ["03_巴西四州客群占比.png", "巴西人口最多四州的客群构成"]], "outputs/tables/03_Olist客群画像.csv、03_巴西四州客群占比.csv"],
+  ["附录 5｜跨平台", "跨平台：英国客户反复下单、销售集中，巴西用户几乎只买一次、销售分散",
+    [["03_跨平台用户画像对比.png", "跨平台用户画像对比"], ["03_跨平台客群构成.png", "两个平台的客群构成"]], "outputs/tables/03_跨平台对比.csv"],
+  ["附录 6｜流失与节日", "特征重要性与节日效应的原始图表",
+    [["04_特征重要性.png", "特征重要性（随机森林、XGBoost）"], ["05_节日效应.png", "英国月销售额与节日效应"]], "outputs/tables/04_特征重要性.csv、05_节日效应.csv"],
+  ["附录 7｜数据", "数据：原始订单表中的取消订单与缺失客户编号；淘宝数据需登录才能下载",
+    [["09_原始订单表节选.png", "UCI 原始订单表节选（红：取消订单；黄：缺失客户编号）"], ["08_天池点下载后.png", "阿里天池：未登录无法下载"]], "data/raw/online_retail_II.xlsx；tianchi.aliyun.com/dataset/649"],
+  ["附录 8｜运营看板", "运营看板（一）：客群构成、客群策略、挽回名单与客户查询",
+    [["10_看板_客群构成.png", "客群构成"], ["10_看板_客群策略.png", "各客群的画像与策略"], ["10_看板_挽回名单.png", "挽回名单"], ["10_看板_查客户.png", "客户查询"]], "本机运行网页版截图（英国 UCI 示例）"],
+  ["附录 9｜运营看板", "运营看板（二）：备货预警回看、模型可信度与客群画像",
+    [["10_看板_备货预警.png", "备货预警：回看 2011-09-05"], ["10_看板_模型可信度.png", "模型可信度"], ["10_看板_客群画像_年龄.png", "客群年龄画像（台湾 Ta Feng）"]], "本机运行网页版截图"],
+  ["附录 10｜运营看板", "运营看板（三）：模型分析——选 K、ROC、混淆矩阵、季节规律等",
+    [["11_看板_模型分析_上.png", "模型分析（上）"], ["11_看板_模型分析_下.png", "模型分析（下）"]], "本机运行网页版截图（英国 UCI 示例）"],
+  ["附录 11｜界面演进", "界面演进：从桌面窗口到网页看板，再到千万级数据",
+    [["06_运营报表工具_双击版.png", "第一版：桌面窗口"], ["07_网页版_选订单表.png", "网页版：选择订单表"], ["09_HM大数据看板.png", "网页版：H&M 136 万客户"]], "本机运行截图"],
+  ["附录 12｜项目开源", "GitHub：本项目与作为起点的开源基线项目",
+    [["08_GitHub_仓库首页.png", "本项目仓库首页"], ["08_GitHub_基线半成品项目.png", "基线项目 alifialistu/RFMAnalysis-KMeans"]], "github.com"],
+];
+APX.forEach(([tracker, title, imgs, src]) => {
+  s = slide(tracker, title, src);
+  const n = imgs.length, gap = 0.3;
+  const wide = imgs.every(([f]) => { const [w, h] = pngSize(f); return w / h > 2.5; });
+  if (n === 2 && wide) {  // 两张都很宽：上下排，图更大
+    imgs.forEach(([f, cap], k) => img(s, f, 0.6, 1.8 + k * 2.5, 12.1, 2.05, "附图" + (k + 1), { caption: cap }));
+  } else if (n <= 2) {
+    const w = (12.1 - gap * (n - 1)) / n;
+    imgs.forEach(([f, cap], k) => img(s, f, 0.6 + k * (w + gap), 1.8, w, 4.65, "附图" + (k + 1), { caption: cap }));
+  } else {
+    const cols = n === 3 ? 3 : 2, rows = Math.ceil(n / cols), w = (12.1 - gap * (cols - 1)) / cols, h = (4.85 - 0.45 * rows) / rows;
+    imgs.forEach(([f, cap], k) => img(s, f, 0.6 + (k % cols) * (w + gap), 1.8 + Math.floor(k / cols) * (h + 0.45), w, h, "附图" + (k + 1), { caption: cap }));
+  }
+});
 
 (async () => {
   await pres.writeFile({ fileName: OUT });
