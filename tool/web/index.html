@@ -105,7 +105,17 @@ th{position:sticky;top:0;background:#F0F5F5;color:var(--teal);font-weight:700;z-
 @keyframes sp{to{transform:rotate(360deg)}}
 .lstep{color:var(--teal);font-weight:700;font-size:17px}
 canvas{max-width:100%}
-@media (max-width:1000px){.hero,.grid2,.r-seg,.r-rescue,.r-model{grid-template-columns:1fr}.kpis,.features{grid-template-columns:1fr 1fr}}
+.r-two{grid-template-columns:1fr 1fr}
+.sec{display:flex;align-items:baseline;gap:12px;margin:30px 0 12px;padding-top:18px;border-top:1px solid var(--line)}
+.sec h2{margin:0}
+.cm{display:grid;grid-template-columns:90px 1fr 1fr;gap:8px;max-width:440px;margin:6px auto 0}
+.cm div{border-radius:10px;padding:14px 10px;text-align:center}
+.cm .h{background:none;color:var(--muted);font-size:13px;padding:6px}
+.cm .c b{display:block;font-size:24px}
+.cm .ok{background:#E6F2E6;color:var(--green)}.cm .bad{background:#FBE3E0;color:var(--red)}
+.mini{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.mini span{background:#F6F9F9;border-radius:8px;padding:6px 10px;font-size:13px}
+@media (max-width:1000px){.hero,.grid2,.r-seg,.r-rescue,.r-model,.r-two{grid-template-columns:1fr}.kpis,.features{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -209,6 +219,25 @@ canvas{max-width:100%}
       <div class="card"><h3>流失模型靠不靠谱</h3><div id="mInfo"></div><canvas id="cImp" height="190"></canvas></div>
       <div class="card" id="pCard"><h3>客群画像</h3><div id="pBox" class="hint">这份数据没有年龄、性别等客户属性。</div><canvas id="cPor" height="210" style="display:none"></canvas></div>
     </div>
+
+    <div class="sec"><h2>模型分析</h2><span class="hint">分群、流失模型和销量规律的依据（都用这家店自己的数据算出）</span></div>
+    <div class="row r-two">
+      <div class="card"><h3>怎么选的客群数量（K）</h3><canvas id="cK" height="200"></canvas><div class="note" id="kNote"></div></div>
+      <div class="card"><h3>各客群 RFM 雷达图 <span class="hint">（各项最好 = 100、最差 = 20，越靠外越好）</span></h3><canvas id="cRadar" height="200"></canvas></div>
+    </div>
+    <div class="row r-two">
+      <div class="card"><h3>流失模型 ROC 曲线 <span class="hint">（测试集）</span></h3><div id="rocBox"></div><canvas id="cRoc" height="200"></canvas></div>
+      <div class="card"><h3>混淆矩阵 <span class="hint">（测试集，流失概率 ≥ 50% 判为流失）</span></h3><div id="cmBox"></div></div>
+    </div>
+    <div class="row r-two">
+      <div class="card"><h3>每月销售额</h3><canvas id="cMonth" height="200"></canvas></div>
+      <div class="card"><h3>一周中哪天卖得多 <span class="hint">（日均销售额）</span></h3><canvas id="cWeek" height="200"></canvas></div>
+    </div>
+    <div class="row r-two">
+      <div class="card"><h3>销量趋势 <span class="hint">（季节分解：去掉一周内的起伏）</span></h3><canvas id="cTrend" height="200"></canvas></div>
+      <div class="card"><h3>预测检验：最后 28 天 <span class="hint">（Holt-Winters）</span></h3><div id="fcBox"></div><canvas id="cFc" height="200"></canvas></div>
+    </div>
+    <div class="row" id="regRow"><div class="card"><h3>地区对比 <span class="hint">（客户最多的几个地区，各客群占比 %）</span></h3><canvas id="cReg" height="110"></canvas></div></div>
   </section>
 </main>
 <div class="loading" id="loading"><div class="spin"></div><div class="lstep" id="lstep">正在分析……</div><div class="hint">几万个客户大约 10–60 秒</div></div>
@@ -346,6 +375,69 @@ function showDash(d){
     $('#pCard').style.display=''; document.querySelector('.r-model').style.gridTemplateColumns='';
   } else { $('#pCard').style.display='none'; document.querySelector('.r-model').style.gridTemplateColumns='1fr'; }
   $('#cbox').innerHTML = '<div class="empty">输入客户编号，或点左边名单里的客户</div>';
+  renderAnalysis(d);
+}
+
+/* ---------- 模型分析 ---------- */
+function renderAnalysis(d){
+  const a = d.analysis || {}; const cur = d.cur; const grid = {color:'#EEF2F2'};
+  // 选 K：SSE（越低越紧凑）+ 轮廓系数（越高越好）
+  const ks = a.kscan || [];
+  if (ks.length){
+    chart('cK', {type:'line', data:{labels:ks.map(x=>'K='+x.k), datasets:[
+      {label:'轮廓系数（越高越好）', data:ks.map(x=>x.sil), borderColor:'#F28C28', backgroundColor:'#F28C28', yAxisID:'y1', borderWidth:3, pointRadius:ks.map(x=>x.k===d.k?8:4)},
+      {label:'簇内误差平方和 SSE', data:ks.map(x=>x.sse), borderColor:'#3E7C7B', backgroundColor:'#3E7C7B', yAxisID:'y', borderDash:[5,4], borderWidth:2}]},
+      options:{scales:{y:{position:'left', grid, title:{display:true, text:'SSE'}}, y1:{position:'right', grid:{display:false}, title:{display:true, text:'轮廓系数'}}},
+        plugins:{legend:{position:'bottom', labels:{boxWidth:12}}}}});
+    const b = ks.find(x=>x.k===d.k) || ks[0];
+    $('#kNote').textContent = `在 K = 3–6 中，K = ${d.k} 的轮廓系数最高（${b.sil.toFixed(3)}），所以分成 ${d.k} 群。`;
+  }
+  // 雷达
+  chart('cRadar', {type:'radar', data:{labels:['最近购买（R）','购买次数（F）','消费金额（M）'],
+    datasets:(a.radar||[]).map(r=>({label:r.name, data:r.v, borderColor:r.color, backgroundColor:r.color+'22', borderWidth:2, pointRadius:3}))},
+    options:{scales:{r:{min:0, max:100, ticks:{display:false}, grid:{color:'#E3EAEA'}}}, plugins:{legend:{position:'bottom', labels:{boxWidth:12}}}}});
+  // ROC + 混淆矩阵
+  if (a.roc){
+    $('#rocBox').innerHTML = `<span class="badge b-低" style="font-size:14px">AUC ${a.roc.auc}</span> <span class="hint">曲线越靠左上越好；虚线是随机猜测</span>`;
+    chart('cRoc', {type:'scatter', data:{datasets:[
+      {label:'流失模型', data:a.roc.fpr.map((x,i)=>({x, y:a.roc.tpr[i]})), showLine:true, borderColor:'#C0392B', borderWidth:3, pointRadius:0},
+      {label:'随机猜测', data:[{x:0,y:0},{x:1,y:1}], showLine:true, borderColor:'#AAB', borderDash:[5,5], pointRadius:0}]},
+      options:{scales:{x:{min:0, max:1, grid, title:{display:true, text:'误报率（留存客户被判为流失）'}}, y:{min:0, max:1, grid, title:{display:true, text:'命中率（流失客户被找出）'}}},
+        plugins:{legend:{position:'bottom', labels:{boxWidth:12}}}}});
+  } else { $('#rocBox').innerHTML = `<div class="note">${esc(d.model.note || '没有训练流失模型')}</div>`; if (S.charts.cRoc) S.charts.cRoc.destroy(); }
+  if (a.cm){
+    const c = a.cm; const rec = c.tp / Math.max(c.tp + c.fn, 1), prec = c.tp / Math.max(c.tp + c.fp, 1);
+    $('#cmBox').innerHTML = `<div class="cm"><div class="h"></div><div class="h">预测：留存</div><div class="h">预测：流失</div>
+      <div class="h">实际：留存</div><div class="c ok"><b>${c.tn.toLocaleString()}</b>判对</div><div class="c bad"><b>${c.fp.toLocaleString()}</b>误报</div>
+      <div class="h">实际：流失</div><div class="c bad"><b>${c.fn.toLocaleString()}</b>漏掉</div><div class="c ok"><b>${c.tp.toLocaleString()}</b>找出</div></div>
+      <div class="mini"><span>测试集 ${c.n.toLocaleString()} 人</span><span>流失客户找出 ${Math.round(rec*100)}%</span><span>判为流失的人里真流失 ${Math.round(prec*100)}%</span></div>`;
+  } else $('#cmBox').innerHTML = '<div class="note">没有训练流失模型，无法给出混淆矩阵。</div>';
+  // 时间规律
+  const se = a.season || {};
+  if (se.month) chart('cMonth', {type:'bar', data:{labels:se.month.x, datasets:[{label:'月销售额', data:se.month.y, backgroundColor:'#3E7C7B', borderRadius:4}]},
+    options:{plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}, ticks:{maxTicksLimit:14}}, y:{grid, ticks:{callback:v=>money(v,cur)}}}}});
+  if (se.week){ const mx = Math.max(...se.week.y);
+    chart('cWeek', {type:'bar', data:{labels:se.week.x, datasets:[{label:'日均销售额', data:se.week.y, backgroundColor:se.week.y.map(v=>v===mx?'#F28C28':'#8AA6A3'), borderRadius:4}]},
+      options:{plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}}, y:{grid, ticks:{callback:v=>money(v,cur)}}}}}); }
+  if (se.trend) chart('cTrend', {type:'line', data:{labels:se.trend.x, datasets:[{label:'趋势（周平均）', data:se.trend.y, borderColor:'#0F3D3E', borderWidth:2, pointRadius:0, tension:.3, fill:true, backgroundColor:'#0F3D3E14'}]},
+    options:{plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}, ticks:{maxTicksLimit:10}}, y:{grid, ticks:{callback:v=>money(v,cur)}}}}});
+  if (se.test){
+    $('#fcBox').innerHTML = se.test.mape == null ? '' : `<span class="badge b-中" style="font-size:14px">MAPE ${Math.round(se.test.mape*100)}%</span> <span class="hint">用之前的数据预测最后 28 天，再和真实销量比较（越低越准）</span>`
+    if (se.test.mape != null && se.test.mape > 0.8) $('#fcBox').innerHTML += '<div class="note">误差很大：最后几周的销量和之前差别很大（例如数据在月中截断、或店铺停业），这段预测仅供参考。</div>';
+    chart('cFc', {type:'line', data:{labels:se.test.x, datasets:[
+      {label:'真实销量', data:se.test.actual, borderColor:'#6B7B7B', borderWidth:2, pointRadius:2},
+      {label:'模型预测', data:se.test.pred, borderColor:'#F28C28', borderWidth:3, borderDash:[6,4], pointRadius:0}]},
+      options:{interaction:{mode:'index', intersect:false}, scales:{x:{grid:{display:false}}, y:{grid, ticks:{callback:v=>money(v,cur)}}}, plugins:{legend:{position:'bottom', labels:{boxWidth:12}}}}});
+  } else $('#fcBox').innerHTML = '<div class="note">历史太短（少于 84 天），不做预测检验。</div>';
+  // 地区对比
+  const rg = a.regions;
+  if (rg){
+    $('#regRow').style.display = '';
+    const col = n => (d.segments.find(s=>s.name===n)||{}).color || '#8AA6A3';
+    chart('cReg', {type:'bar', data:{labels:rg.regions.map((r,i)=>`${r}（${rg.n[i].toLocaleString()} 人）`),
+      datasets:rg.segments.map((sg,i)=>({label:sg, data:rg.values[i], backgroundColor:col(sg)}))},
+      options:{indexAxis:'y', scales:{x:{stacked:true, max:100, grid}, y:{stacked:true, grid:{display:false}}}, plugins:{legend:{position:'bottom', labels:{boxWidth:12}}}}});
+  } else $('#regRow').style.display = 'none';
 }
 
 function renderRescue(){

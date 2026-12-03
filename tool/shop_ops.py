@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import f1_score, roc_auc_score, silhouette_score
+from sklearn.metrics import confusion_matrix, f1_score, roc_auc_score, roc_curve, silhouette_score
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
@@ -150,17 +150,21 @@ def to_orders(sales: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------- 2. 客户分群 ----------------
-def segment(orders: pd.DataFrame, today: pd.Timestamp, horizon: int = 90) -> tuple[pd.DataFrame, pd.DataFrame, int]:
+def segment(orders: pd.DataFrame, today: pd.Timestamp, horizon: int = 90, diag: dict | None = None) -> tuple[pd.DataFrame, pd.DataFrame, int]:
     g = orders.groupby("cust")
     rfm = pd.DataFrame({"R": (today - g["day"].max()).dt.days, "F": g.size(), "M": g["amount"].sum()})
     rfm["地区"] = most_common(orders, "cust", "region").reindex(rfm.index).fillna("")
     X = StandardScaler().fit_transform(np.log1p(rfm[["R", "F", "M"]]))
-    best = None
+    best, scan = None, []
     for k in range(3, 7):
-        lab = KMeans(n_clusters=k, n_init=10, random_state=SEED).fit_predict(X)
+        km = KMeans(n_clusters=k, n_init=10, random_state=SEED).fit(X)
+        lab = km.labels_
         sil = silhouette_score(X, lab, sample_size=min(10000, len(X)), random_state=SEED)
+        scan.append({"k": k, "sse": float(km.inertia_), "sil": float(sil)})  # 给看板画“选 K”图
         if best is None or sil > best[1]:
             best = (k, sil, lab)
+    if diag is not None:
+        diag["kscan"] = scan
     k, _, lab = best
     rfm["群号"] = lab
     prof = rfm.groupby("群号").agg(人数=("R", "size"), R中位数=("R", "median"), F均值=("F", "mean"),
@@ -214,7 +218,7 @@ def features(orders: pd.DataFrame, returns: pd.DataFrame, sales: pd.DataFrame, r
     return X
 
 
-def churn(orders, returns, sales, today, horizon):
+def churn(orders, returns, sales, today, horizon, diag: dict | None = None):
     cut = today - pd.Timedelta(days=horizon)
     hist = features(orders, returns, sales, cut)
     buyers = set(orders.loc[(orders["day"] > cut) & (orders["day"] <= today), "cust"])
@@ -234,6 +238,12 @@ def churn(orders, returns, sales, today, horizon):
     p = m.predict_proba(Xte)[:, 1]
     auc = roc_auc_score(yte, p)
     info.update({"测试集 ROC-AUC": round(auc, 3), "测试集 F1": round(f1_score(yte, p >= 0.5), 3)})
+    if diag is not None:  # 测试集的 ROC 曲线和混淆矩阵（阈值 0.5），给看板画图
+        fpr, tpr, _ = roc_curve(yte, p)
+        idx = np.unique(np.linspace(0, len(fpr) - 1, min(len(fpr), 200)).astype(int))
+        tn, fp, fn, tp = confusion_matrix(yte, p >= 0.5, labels=[0, 1]).ravel()
+        diag["roc"] = {"fpr": [round(float(v), 4) for v in fpr[idx]], "tpr": [round(float(v), 4) for v in tpr[idx]], "auc": round(auc, 3)}
+        diag["cm"] = {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp), "n": int(len(yte))}
     # 模型可不可信：流失率极端或 AUC 太低时提醒，别让运营人员盲目照着名单做
     if y.mean() > 0.95:
         info["提醒"] = "几乎所有客户都只买一次就不再来，流失预测意义不大；这家店的重点应是提高复购（首单后引导第二单）"
@@ -285,6 +295,46 @@ def stock(orders: pd.DataFrame, today: pd.Timestamp) -> tuple[dict, pd.DataFrame
         fc = pd.DataFrame({"日期": f.index.strftime("%Y-%m-%d"), "星期": [wd[d.day_of_week] for d in f.index],
                            "预测销售额": f.round(0).values})
     return res, fc
+
+
+def season(orders: pd.DataFrame, today: pd.Timestamp) -> dict:
+    """时间规律：月度销售额、一周中各天的平均销售额、季节分解的趋势，以及最后 28 天的预测检验（Holt-Winters）。"""
+    s = orders.groupby("day")["amount"].sum()
+    s = s.reindex(pd.date_range(s.index.min(), today, freq="D"), fill_value=0.0)
+    out = {}
+    m = s.groupby(s.index.to_period("M")).sum()
+    out["month"] = {"x": [str(x) for x in m.index], "y": [round(float(v), 2) for v in m.values]}
+    wd = s.groupby(s.index.dayofweek).mean().reindex(range(7), fill_value=0)
+    out["week"] = {"x": ["周一", "周二", "周三", "周四", "周五", "周六", "周日"], "y": [round(float(v), 2) for v in wd.values]}
+    if len(s) >= 28:
+        from statsmodels.tsa.seasonal import seasonal_decompose
+        tr = seasonal_decompose(s, period=7, model="additive", extrapolate_trend="freq").trend
+        w = tr.resample("W").mean()
+        out["trend"] = {"x": [f"{d:%Y-%m-%d}" for d in w.index], "y": [round(float(v), 2) for v in w.values]}
+    if len(s) >= 84:  # 用前面的数据拟合，预测最后 28 天，和真实值比较
+        from statsmodels.tsa.holtwinters import ExponentialSmoothing
+        train, test = s.iloc[:-28], s.iloc[-28:]
+        f = ExponentialSmoothing(train, trend="add", damped_trend=True, seasonal="add", seasonal_periods=7).fit().forecast(28).clip(lower=0)
+        nz = test > 0
+        mape = float((abs(f[nz] - test[nz]) / test[nz]).mean()) if nz.any() else None
+        out["test"] = {"x": [f"{d:%m-%d}" for d in test.index], "actual": [round(float(v), 2) for v in test.values],
+                       "pred": [round(float(v), 2) for v in f.values], "mape": None if mape is None else round(mape, 3)}
+    return out
+
+
+def region_compare(rfm: pd.DataFrame, top: int = 6, min_n: int = 30) -> dict | None:
+    """地区对比：客户最多的几个地区（每个至少 min_n 人），各客群占比 %。只有一个地区时返回 None。"""
+    if "地区" not in rfm:
+        return None
+    r = rfm["地区"].replace({"": np.nan, "nan": np.nan}).dropna()
+    cnt = r.value_counts()
+    keep = cnt[cnt >= min_n].head(top)
+    if len(keep) < 2:
+        return None
+    tab = pd.crosstab(r[r.isin(keep.index)], rfm.loc[r[r.isin(keep.index)].index, "客群"], normalize="index") * 100
+    tab = tab.reindex(keep.index)
+    return {"regions": [str(x) for x in tab.index], "n": [int(keep[x]) for x in tab.index], "segments": [str(c) for c in tab.columns],
+            "values": [[round(float(v), 1) for v in tab[c].values] for c in tab.columns]}
 
 
 # ---------------- 5. 写 Excel ----------------
@@ -348,11 +398,12 @@ def run(cfg: dict, keep: dict | None = None) -> Path:
     span = (today - orders["day"].min()).days
     if horizon > span / 3:
         print(f"    注意：数据只有 {span} 天，“{horizon} 天不买算流失”偏长，建议改成 {max(14, span // 4)} 天左右")
-    rfm, prof, k = segment(orders, today, horizon)
+    diag = {}
+    rfm, prof, k = segment(orders, today, horizon, diag)
     print(f"    分成 {k} 群：" + "、".join(f"{n} {r['占比%']:.1f}%" for n, r in prof.iterrows()))
 
     print(f"3/5 流失预警（未来 {horizon} 天）……")
-    prob, info, imp = churn(orders, returns, sales, today, horizon)
+    prob, info, imp = churn(orders, returns, sales, today, horizon, diag)
     print("    " + "；".join(f"{a}：{b}" for a, b in info.items()))
     rfm["流失概率"] = prob.reindex(rfm.index) if prob is not None else np.nan
     adv = [advise(s, p) for s, p in zip(rfm["客群"], rfm["流失概率"])]
@@ -419,7 +470,7 @@ def run(cfg: dict, keep: dict | None = None) -> Path:
             "out": out, "cur": cur, "horizon": horizon, "k": k, "today": today, "start": orders["day"].min(),
             "n_cust": len(rfm), "n_orders": len(orders), "detail": detail, "rescue": rescue, "prof": prof,
             "info": info, "imp": imp, "stock": st, "fc": fc, "daily": orders.groupby("day")["amount"].sum(),
-            "shop": cfg.get("shop_name", ""),
+            "shop": cfg.get("shop_name", ""), "diag": diag, "season": season(orders, today), "regions": region_compare(rfm),
         })
     return out
 

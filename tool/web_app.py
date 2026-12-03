@@ -122,6 +122,18 @@ def dashboard(k: dict) -> dict:
                        "rows": [{"seg": seg, "values": [float(v) for v in tab.loc[seg].drop("人数").values]}
                                 for seg in tab.index]} for name, tab in k.get("画像", {}).items()}
     imp = k["imp"]
+    # 客群雷达图：每项在各客群之间按“最好 = 100、最差 = 20”换算，越靠外越好（R 是天数，越小越好）
+    def score(col, better_small=False):
+        v = prof[col].astype(float)
+        lo, hi = v.min(), v.max()
+        if hi - lo < 1e-9:
+            return pd.Series(60.0, index=v.index)
+        x = (hi - v) / (hi - lo) if better_small else (v - lo) / (hi - lo)
+        return 20 + 80 * x
+    sr, sf, sm = score("R中位数", True), score("F中位数"), score("M中位数")
+    radar = [{"name": n, "color": SEG_COLOR.get(n.rstrip("ABCD"), "#8AA6A3"),
+              "v": [round(float(sr[n]), 1), round(float(sf[n]), 1), round(float(sm[n]), 1)]} for n in prof.index]
+    diag = k.get("diag", {})
     return {
         "shop": k["shop"], "cur": cur, "horizon": k["horizon"],
         "range": f"{k['start']:%Y-%m-%d} 至 {k['today']:%Y-%m-%d}", "today": f"{k['today']:%Y-%m-%d}",
@@ -134,6 +146,8 @@ def dashboard(k: dict) -> dict:
         "stock": {**stock_now, "conclusion": k["stock"].get("结论"),
                   "next7": [] if fc is None else [{"d": r["日期"], "w": r["星期"], "v": float(r["预测销售额"])} for _, r in fc.iterrows()]},
         "portrait": portrait,
+        "analysis": {"kscan": diag.get("kscan", []), "radar": radar, "roc": diag.get("roc"), "cm": diag.get("cm"),
+                     "season": k.get("season", {}), "regions": k.get("regions")},
         "excel": Path(k["out"]).name,
     }
 
