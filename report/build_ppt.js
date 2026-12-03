@@ -57,13 +57,13 @@ const ICONS = {};
     const React = require("react"), RDS = require("react-dom/server"), fa = require("react-icons/fa6");
     const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "icons-"));
     for (const n of names) fs.writeFileSync(path.join(dir, n + ".svg"),
-      RDS.renderToStaticMarkup(React.createElement(fa[n], { color: "#FFFFFF", size: 256 })).replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"'));
+      RDS.renderToStaticMarkup(React.createElement(fa[n], { color: "#FFFFFF", size: 256 })).replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"').replace(/currentColor/g, "#FFFFFF"));
     fs.writeFileSync(path.join(dir, "conv.py"), "import sys,glob,pymupdf\nfor f in glob.glob(sys.argv[1]+'/*.svg'):\n    pymupdf.open(f,filetype='svg')[0].get_pixmap(alpha=True).save(f[:-4]+'.png')\n");
     execSync(`"${process.env.PYTHON || "python"}" -I "${path.join(dir, "conv.py")}" "${dir}"`, { stdio: "ignore" });
     for (const n of names) ICONS[n] = "image/png;base64," + fs.readFileSync(path.join(dir, n + ".png")).toString("base64");
   } catch (e) { console.log("（没有图标库，图标省略：" + e.message.split("\n")[0] + "）"); }
 })(["FaUsers", "FaGlobe", "FaUserClock", "FaCalendarDays", "FaRocket", "FaMagnifyingGlass", "FaChartColumn", "FaScrewdriverWrench",
-  "FaCircleCheck"]);
+  "FaCircleCheck", "FaDatabase", "FaStore"]);
 
 // ---------- 小工具 ----------
 const SECTIONS = new Set();
@@ -247,7 +247,7 @@ s = slide("汇报结构", "汇报按“发现问题 → 研究方法 → 研究�
 [[P1, "三个运营痛点、中期意见带来的调整、五个数据集、方法设计", "第 6–11 页"],
   [P2, "客户分群与基线对比、跨平台差异、流失预测与模型评估、时间规律与备货", "第 12–26 页"],
   [P3, "运营助手如何服务四类岗位；现场演示视频；九轮迭代与三个关键突破", "第 27–35 页"],
-  [P4, "外部店铺验证、大规模压力测试、Claude 协助解决的问题、结论与局限", "第 36–39 页"]].forEach(([t, d, p], i) => {
+  [P4, "外部店铺验证、大规模压力测试、Claude 协助解决的问题、结论与反思", "第 36–40 页"]].forEach(([t, d, p], i) => {
   const x = 0.6 + i * 3.08;
   icon(s, ["FaMagnifyingGlass", "FaChartColumn", "FaScrewdriverWrench", "FaCircleCheck"][i], x, 2.0, 0.62, i === 1 ? H.accent3 : H.dk2, `结构${i + 1}`);
   T(s, String(i + 1).padStart(2, "0"), { x: x + 0.8, y: 2.0, w: 1.5, h: 0.62, fontSize: 26, bold: true, color: i === 1 ? H.accent3 : H.accent2, valign: "middle", objectName: `结构${i + 1}_号` });
@@ -609,6 +609,29 @@ table(s, [
   [B("销售何时出现高峰？"), "英国 9–11 月、巴西黑五；季度备货同比规则在回测中命中 3/5", "仅两年数据，无年度季节模型；回测不等于真实备货"],
 ], { x: 0.6, y: 1.85, w: 12.1, colW: [2.6, 5.2, 4.3], rowH: [0.45, 0.95, 0.95, 0.95], fontSize: 12.5 });
 takeaway(s, 0.6, 5.5, 12.1, 1.0, "接入中国大陆电商平台的真实订单；与店铺合作开展真实挽回投放；把运营助手打包为免安装版本。", "下一步");
+
+// ================= 23b 反思 =================
+s = slide(`${P4}｜反思`, "反思：两项不足主要受客观条件限制，我们如实说明，并为后续验证做好了准备", "期末报告 9.3 节");
+[["FaDatabase", "数据较旧，且缺少中国大陆数据",
+  "UCI 为 2009–2011 年、Olist 为 2016–2018 年的交易。天池等平台数据需登录认证且无金额；一份来源不明的“中国电商数据”经检验为程序生成，均无法使用。",
+  "用 2018–2020 年的 H&M 数据和三家外部店铺检验方法可迁移。",
+  "数据可得性决定研究边界，结论要注明适用时间与市场。"],
+ ["FaStore", "没有经过真实投放验证",
+  "检验挽回名单是否有效，需要真实店铺配合：一半客户发券、一半不发，再比较回购率。课题周期内无法安排。",
+  "准备好 A/B 测试工具；A/A 检验 p = 0.236，没有误报。",
+  "离线指标高不等于业务有效，模型最终要经过真实业务检验。"]].forEach(([ic, t, why, did, learn], i) => {
+  const x = 0.6 + i * 6.2, w = 5.9;
+  icon(s, ic, x, 1.85, 0.62, i === 0 ? H.dk2 : H.accent3, `反思${i + 1}`);
+  T(s, t, { x: x + 0.8, y: 1.85, w: w - 0.8, h: 0.62, fontSize: 17, bold: true, color: C.text2, valign: "middle", objectName: `反思${i + 1}_题` });
+  s.addShape(pres.shapes.LINE, { x, y: 2.62, w, h: 0, line: { color: H.dk2, width: 2 }, objectName: `反思${i + 1}_线` });
+  T(s, [{ text: "原因　", options: { bold: true, color: C.text2 } }, { text: why, options: { breakLine: true } },
+    { text: " ", options: { fontSize: 6, breakLine: true } },
+    { text: "我们的做法　", options: { bold: true, color: C.text2 } }, { text: did, options: { breakLine: true } },
+    { text: " ", options: { fontSize: 6, breakLine: true } },
+    { text: "体会　", options: { bold: true, color: H.accent3 } }, { text: learn }],
+    { x, y: 2.85, w, h: 2.8, fontSize: 15, objectName: `反思${i + 1}_文` });
+});
+takeaway(s, 0.6, 5.85, 12.1, 0.8, "两项不足都已在报告 9.3 节说明；下一步是接入中国大陆电商平台的真实订单，并与店铺合作开展真实挽回投放。", "展望");
 
 // ================= 24 致谢 =================
 s = pres.addSlide({ masterName: "PLAIN", sectionTitle: sec("验证与总结") });
