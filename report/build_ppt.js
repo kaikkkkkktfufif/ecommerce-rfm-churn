@@ -297,7 +297,13 @@ async function build() {
     T(s, act, { x: 11.2, y, w: 1.35, h: 1.05, fontSize: 14, bold: true, color: col, align: "right", valign: "middle", objectName: `客群${i + 1}_策略` });
   });
 
-  if (FULL) { // 15 分钟版不放这一页，要点并入其他页和备注
+  s = page(S3, "分群过程：选择 K 与四国对比");
+  img(s, "02_选K_肘部法_轮廓系数.png", 0.6, 1.75, 5.85, 3.5, "选K图", { frame: true, caption: "K ≥ 3 中 K = 4 的轮廓系数最高（0.364），肘部也约在 4" });
+  img(s, "02_四国客群占比对比.png", 6.85, 1.75, 5.85, 3.5, "四国客群图", { frame: true, caption: "法国高价值客户占比最高（31.6%），德国沉睡客户最少（17.0%）" });
+  panel(s, 0.6, 5.95, 12.1, 0.85, "四国说明底");
+  T(s, "德国、法国客户最近购买更近（R 中位数 48 天、39 天，英国 98 天），消费金额也更高；澳大利亚仅 14 人，对比仅供参考。",
+    { x: 0.85, y: 5.95, w: 11.6, h: 0.85, fontSize: 14, valign: "middle", objectName: "四国说明" });
+
   s = page(S3, "与 GitHub 基线项目的对比",
     "以开源项目 alifialistu/RFMAnalysis-KMeans 为基线，在同一数据上复现其方法。基线的会员等级中 99.7% 的客户落入同一档；改进方法的 Calinski-Harabasz 指数约为基线的 5 倍。");
   img(s, "02b_基线vs改进_群人数分布.png", 0.6, 1.7, 12.1, 3.55, "基线对比图");
@@ -305,16 +311,10 @@ async function build() {
   stat(s, 4.7, 5.4, 3.9, "4,998 vs 1,006", "聚类质量 CH 指数：改进方法约为基线 5 倍", C.accent4, "CH指数");
   stat(s, 8.8, 5.4, 3.9, "3 处缺陷", "未取对数、F 以行数计、肘部法纳入客户编号", C.accent2, "基线缺陷");
 
-  } // FULL
   s = page(S3, "英国与巴西：两类平台的用户画像差异显著",
     "同一方法用于两个平台，结论差异明显。英国以批发型复购客户为主，巴西以一次性零售消费者为主，平台差异远大于巴西各州之间的地区差异。");
-  s.addChart(pres.charts.BAR, [
-    { name: "英国 UCI（批发）", labels: ["复购率", "买过 ≥5 次", "前 10% 用户贡献销售额"], values: [72.4, 36.6, 63.2] },
-    { name: "巴西 Olist（零售）", labels: ["复购率", "买过 ≥5 次", "前 10% 用户贡献销售额"], values: [3.0, 0.02, 38.3] },
-  ], { x: 0.6, y: 1.7, w: 7.4, h: 5.1, barDir: "col", barGrouping: "clustered", chartColors: [H.accent1, H.accent2],
-    showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0\"%\"", valAxisMaxVal: 90, valAxisLabelFormatCode: "0\"%\"",
-    showLegend: true, legendPos: "b", legendFontFace: "+mn-lt", legendFontSize: 12, legendColor: "1F2A2A",
-    showTitle: true, title: "占用户 / 销售额的百分比", ...axis(), objectName: "跨平台对比图" });
+  img(s, "03_跨平台用户画像对比.png", 0.6, 1.75, 7.5, 2.3, "跨平台画像图", { frame: true });
+  img(s, "03_跨平台客群构成.png", 0.6, 4.3, 7.5, 2.65, "跨平台客群图", { frame: true });
   [["英国：留存导向", "72.4% 的客户发生复购，销售额集中于大客户，运营重点在于维护老客户。", C.accent1],
     ["巴西：复购导向", "约 97% 的用户仅购买一次，销售额分散，运营重点在于促成第二次购买。", C.accent2],
     ["地区差异较小", "巴西四个州之间的客群结构差别很小，平台差异远大于地区差异。", C.accent5]].forEach(([t, d, col], i) => {
@@ -322,6 +322,12 @@ async function build() {
     T(s, t, { x: 8.55, y: 1.95 + i * 1.65, w: 4.0, h: 0.4, fontSize: 16, bold: true, color: col, objectName: `跨平台${i + 1}_名` });
     T(s, d, { x: 8.55, y: 2.38 + i * 1.65, w: 4.0, h: 0.8, fontSize: 13, color: "4A5A5A", objectName: `跨平台${i + 1}_说明` });
   });
+
+  s = page(S3, "巴西 Olist：用户分群与地区对比");
+  img(s, "03_Olist客群雷达图.png", 0.6, 1.75, 5.0, 4.4, "Olist雷达图", { frame: true, caption: "K = 3：复购用户在 F、M 上明显领先" });
+  img(s, "03_巴西四州客群占比.png", 6.0, 1.75, 6.7, 3.3, "巴西四州图", { frame: true, caption: "四个州差别不大，地区差异远小于平台差异" });
+  bullets(s, ["沉睡一次性用户 76.5%，近期一次性用户 20.5%，高消费复购用户仅 3.0%",
+    "绝大多数用户只买一次，运营重点是促成第二次购买"], 6.0, 5.55, 6.7, 1.3, 14, "Olist要点");
 
   s = page(S3, "流失预测：模型能够提前识别高风险客户",
     "随机森林的 ROC-AUC 为 0.862。模型评分最高的 20% 客户中，94.9% 在之后 90 天确实流失。新增特征“复购率”的重要性最高。");
@@ -338,12 +344,24 @@ async function build() {
     dataLabelFormatCode: "0.000", catAxisOrientation: "maxMin", valAxisHidden: true, showLegend: false,
     showTitle: true, title: "特征重要性（两个模型平均）", ...axis(), objectName: "特征重要性图" });
 
+  s = page(S3, "流失模型评估：ROC 曲线与混淆矩阵");
+  img(s, "04_ROC曲线.png", 0.6, 1.75, 4.9, 4.55, "ROC图", { frame: true, caption: "加入新特征（实线）的随机森林整体略高" });
+  img(s, "04_混淆矩阵.png", 5.9, 1.75, 6.8, 2.95, "混淆矩阵图", { frame: true, caption: "随机森林识别出 675 个流失客户中的 550 个" });
+  bullets(s, ["测试集 992 人，阈值 0.5；随机森林 F1 0.841，精确率 0.869，召回率 0.815",
+    "另有 83 个留存客户被误判为流失"], 5.9, 5.3, 6.8, 1.5, 14, "评估要点");
+
   s = page(S3, "时间规律：英国旺季在 9–11 月，巴西在黑色星期五",
     "英国客户以批发商为主，于 9 至 11 月集中进货，黑色星期五与圣诞节当周反而没有增长；巴西以普通消费者为主，黑色星期五当天销售额约为前 30 天日均的 6.4 倍。");
   img(s, "05_节日效应.png", 0.6, 1.7, 12.1, 3.6, "节日效应图");
   stat(s, 0.6, 5.4, 3.9, "+47% ~ +57%", "英国 9–11 月日均销售额高于全年日均（两年一致）", C.accent2, "英国旺季");
   stat(s, 4.7, 5.4, 3.9, "≈ 0%", "英国黑五当天几乎无增长；圣诞前两周 −27%", C.accent1, "英国黑五");
   stat(s, 8.8, 5.4, 3.9, "6.4 倍", "巴西黑五当天销售额 / 前 30 天日均", C.accent3, "巴西黑五");
+
+  s = page(S3, "季节分解与销量预测");
+  img(s, "05_季节分解.png", 0.6, 1.75, 6.4, 4.45, "季节分解图", { frame: true, caption: "趋势在每年 9–11 月抬升；一周中周四最高，周六几乎不营业" });
+  img(s, "05_预测图.png", 7.35, 1.75, 5.35, 2.0, "预测图", { frame: true, caption: "测试期预测与未来 30 天预测" });
+  bullets(s, ["Holt-Winters 与 SARIMA 都抓住了周内起伏，但低估了个别高峰日",
+    "未来 30 天预测日均约 £3.5 万，未超过预警线"], 7.35, 4.35, 5.35, 2.0, 14, "预测要点");
 
   s = page(S3, "销量预测与备货预警",
     "Holt-Winters 的预测误差最低。在 2011 年 45 个时间点的回测中，以去年同期涨幅为依据的预警正确 3 次，优于 Holt-Winters 的 1 次。建议日常补货采用 Holt-Winters，季度备货参考去年同期。");
