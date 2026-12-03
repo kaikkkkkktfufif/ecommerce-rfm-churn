@@ -29,6 +29,8 @@ const git = (c) => execSync(c, { cwd: ROOT, encoding: "utf-8" }).trim();
 const NCOMMIT = Number(git("git rev-list --count HEAD"));
 const HM = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, "outputs", "tables", "hm_scale_test.json"), "utf-8")); } catch { return null; } })();
 const fmtN = (x) => Number(x).toLocaleString("en-US");
+const FULL = process.env.FULL === "1"; // 默认生成 15 分钟版（20 页）；FULL=1 生成完整版（24 页）
+const NOTES = require("./ppt_notes.js")(HM); // 每页的演讲备注（15 分钟版）
 
 // ---------- 图标（可选） ----------
 const ICONS = {};
@@ -90,7 +92,8 @@ async function build() {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: section.replace(/^\d+\s+/, "") });
     T(s, section, { x: 0.6, y: 0.32, w: 8, h: 0.32, fontSize: 13, bold: true, color: C.accent2, charSpacing: 2, objectName: "栏目" });
     s.addText(title, { placeholder: "title" });
-    if (notes) s.addNotes(notes);
+    const n = NOTES[title] || notes;
+    if (n) s.addNotes(n);
     return s;
   }
   function img(s, file, x, y, maxW, maxH, name, opt = {}) {
@@ -152,12 +155,13 @@ async function build() {
     { x: 0.7, y: 5.0, w: 6.4, h: 0.85, fontSize: 15, color: C.background1, paraSpaceAfter: 4, objectName: "封面成员" });
   T(s, "github.com/kaikkkkkktfufif/ecommerce-rfm-churn", { x: 0.7, y: 6.15, w: 6.4, h: 0.35, fontSize: 13, color: C.accent5, objectName: "封面仓库" });
   img(s, "07_网页版_运营看板.png", 7.6, 1.2, 5.2, 5.1, "封面_运营看板", { frame: true, alignTop: false });
-  s.addNotes("各位老师、同学好。我们的课题是基于电商数据的用户行为分析与客群分群，研究内容包括客群分群、流失预测与销售时间规律，并在此基础上开发了可供店铺直接使用的运营工具。");
+  s.addNotes(NOTES.封面);
 
   // ================= 目录 =================
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "封面" });
   T(s, "CONTENTS", { x: 0.6, y: 0.32, w: 8, h: 0.32, fontSize: 13, bold: true, color: C.accent2, charSpacing: 4, objectName: "栏目" });
   s.addText("汇报内容", { placeholder: "title" });
+  s.addNotes(NOTES.目录);
   const toc = [
     ["01", "研究背景与目标", "现实问题、研究问题与中期意见的回应"],
     ["02", "数据与方法", "数据来源与筛选、清洗规则、方法框架"],
@@ -236,6 +240,7 @@ async function build() {
     { text: "外部数据在使用前先检查分布特征与来源，避免以生成数据得出结论。" }],
     { x: 9.45, y: 5.55, w: 3.1, h: 1.1, fontSize: 12.5, objectName: "数据核验" });
 
+  if (FULL) { // 15 分钟版不放这一页，要点并入其他页和备注
   s = page(S2, "主数据集概况与清洗",
     "主数据集为英国 UCI 礼品批发数据与巴西 Olist 零售平台数据。清洗过程中，除删除退货、无客户编号、单价异常与重复记录外，还将被整单取消的原订单与取消记录一一抵消。");
   stat(s, 0.6, 1.8, 2.85, "5,860", "英国 UCI 客户（2009–2011，礼品批发）", C.accent1, "英国客户");
@@ -249,6 +254,7 @@ async function build() {
   ], 0.6, 3.6, 5.6, 3.2, 14, "数据说明");
   img(s, "09_原始订单表节选.png", 6.6, 3.55, 6.1, 2.95, "原始订单表", { frame: true, caption: "原始订单表节选：红色为取消订单，黄色为缺失客户编号" });
 
+  } // FULL
   s = page(S2, "研究方法框架",
     "研究分为四个步骤：数据清洗、客户分群、流失预测与时间规律分析。流失预测中，特征窗口与标签窗口在时间上不重叠，避免信息泄露。");
   const steps = [
@@ -291,6 +297,7 @@ async function build() {
     T(s, act, { x: 11.2, y, w: 1.35, h: 1.05, fontSize: 14, bold: true, color: col, align: "right", valign: "middle", objectName: `客群${i + 1}_策略` });
   });
 
+  if (FULL) { // 15 分钟版不放这一页，要点并入其他页和备注
   s = page(S3, "与 GitHub 基线项目的对比",
     "以开源项目 alifialistu/RFMAnalysis-KMeans 为基线，在同一数据上复现其方法。基线的会员等级中 99.7% 的客户落入同一档；改进方法的 Calinski-Harabasz 指数约为基线的 5 倍。");
   img(s, "02b_基线vs改进_群人数分布.png", 0.6, 1.7, 12.1, 3.55, "基线对比图");
@@ -298,6 +305,7 @@ async function build() {
   stat(s, 4.7, 5.4, 3.9, "4,998 vs 1,006", "聚类质量 CH 指数：改进方法约为基线 5 倍", C.accent4, "CH指数");
   stat(s, 8.8, 5.4, 3.9, "3 处缺陷", "未取对数、F 以行数计、肘部法纳入客户编号", C.accent2, "基线缺陷");
 
+  } // FULL
   s = page(S3, "英国与巴西：两类平台的用户画像差异显著",
     "同一方法用于两个平台，结论差异明显。英国以批发型复购客户为主，巴西以一次性零售消费者为主，平台差异远大于巴西各州之间的地区差异。");
   s.addChart(pres.charts.BAR, [
@@ -356,6 +364,7 @@ async function build() {
 
   // ================= 04 工具化与迭代 =================
   pres.addSection({ title: "工具化与迭代" });
+  if (FULL) { // 15 分钟版不放这一页，要点并入其他页和备注
   s = page(S4, "应用场景：面向店铺不同岗位",
     "研究成果被整理为运营工具，服务店铺中的不同岗位：管理者查看总览，营销人员按客群制定策略，客服按挽回名单回访，采购人员依据备货预警安排进货。");
   const roles = [
@@ -377,6 +386,7 @@ async function build() {
     { text: "当绝大多数客户仅购买一次时（如巴西 Olist），工具提示运营重点应为提升复购，而非防止流失。" }],
     { x: 0.9, y: 5.95, w: 11.5, h: 0.8, fontSize: 14, color: C.background1, valign: "middle", objectName: "新店诊断" });
 
+  } // FULL
   s = page(S4, "电商运营助手：任何店铺上传订单表即可使用",
     "工具以网页形式运行于本机：上传订单表，自动识别字段，生成运营看板与 Excel 报表。我们在多家未参与建模的真实店铺上进行了验证，无需修改代码。");
   img(s, "07_网页版_运营看板.png", 0.6, 1.75, 6.3, 5.0, "网页版运营看板", { frame: true });
@@ -391,7 +401,7 @@ async function build() {
   s.addTable(shops, tableOpt({ x: 7.3, y: 1.8, w: 5.4, colW: [2.0, 1.1, 2.3], rowH: 0.5 }));
   bullets(s, [
     "流程：上传订单表 → 自动识别字段 → 运营看板 + Excel 报表",
-    "内容：客群策略、挽回名单、客户查询、备货预警",
+    "场景：管理者看总览，营销按客群定策略，客服按挽回名单回访，采购看备货预警",
     "模型不可信时自动提示，避免误用名单",
   ], 7.3, HM ? 5.05 : 4.6, 5.4, 1.8, 14, "工具要点");
 
@@ -420,6 +430,7 @@ async function build() {
       `${Math.round(HM.seconds / 60)} 分钟完成；原有店铺结果逐行一致`, "大店模型基于抽样训练；H&M 价格为缩放值"]] : []),
   ]), tableOpt({ x: 0.6, y: 1.75, w: 12.1, colW: [1.75, 3.05, 3.0, 2.15, 2.15], rowH: [0.45, ...Array(HM ? 4 : 3).fill(1.15)], fontSize: 12.5 }));
 
+  if (FULL) { // 15 分钟版不放这一页，要点并入其他页和备注
   s = page(S4, "界面演进：从桌面窗口到网页看板",
     "同一套分析，最初只能通过命令行运行；第一版桌面窗口实现了功能，但布局拥挤、结果不直观；第二版网页看板提供了拖入文件、自动识别与交互式图表。");
   T(s, "改进前：桌面窗口", { x: 0.6, y: 1.65, w: 4.9, h: 0.4, fontSize: 16, bold: true, color: "6B7B7B", align: "center", objectName: "改进前标题" });
@@ -430,6 +441,7 @@ async function build() {
   bullets(s, ["改进前：布局拥挤，风格陈旧，结果只能在 Excel 中查看",
     "改进后：拖入订单表 → 自动识别字段 → 交互式看板；支持名单检索、客户查询与备货曲线回看"], 0.6, 6.0, 12.1, 0.9, 14, "界面对比要点");
 
+  } // FULL
   if (HM) {
     s = page(S4, `大规模数据验证：${fmtN(HM.rows)} 行真实交易`,
       `为检验工具在大型店铺上的可用性，我们使用 H&M 公开交易数据进行压力测试。测试前针对大数据排查并改进了三处瓶颈，全部分析约 ${Math.round(HM.seconds / 60)} 分钟完成，原有店铺的结果保持不变。`);
@@ -513,9 +525,10 @@ async function build() {
   });
   T(s, "代码与报告：github.com/kaikkkkkktfufif/ecommerce-rfm-churn", { x: 0.6, y: 6.6, w: 12.1, h: 0.4, fontSize: 14,
     color: C.accent5, objectName: "结尾仓库" });
-  s.addNotes("总结：客群分群回答了客户由哪些群体构成，流失模型识别了可能流失的客户，时间序列分析给出了备货时机。成果已整理为可供店铺使用的开源工具。");
+  s.addNotes(NOTES.结论);
 
   s = pres.addSlide({ masterName: "COVER", sectionTitle: "总结" });
+  s.addNotes(NOTES.致谢);
   T(s, "谢谢！", { x: 0.7, y: 2.3, w: 11.9, h: 1.3, fontSize: 54, bold: true, color: C.background1, objectName: "致谢" });
   T(s, "敬请各位老师和同学批评指正", { x: 0.7, y: 3.7, w: 11.9, h: 0.6, fontSize: 22, color: C.background2, objectName: "致谢副" });
   T(s, "github.com/kaikkkkkktfufif/ecommerce-rfm-churn", { x: 0.7, y: 5.4, w: 11.9, h: 0.4, fontSize: 15, color: C.accent6, objectName: "致谢仓库" });
