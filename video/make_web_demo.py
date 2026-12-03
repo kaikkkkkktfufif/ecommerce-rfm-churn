@@ -23,6 +23,7 @@ BASE = Path(__file__).resolve().parent.parent
 WORK = BASE / "video" / "_web_build"
 REC = WORK / "rec"
 OUT = BASE / "video" / "电商运营助手_完整演示.mp4"
+OUT_SHORT = BASE / "video" / "电商运营助手_演示_2分钟.mp4"  # --short：答辩现场播放用，画面加速、配音精简
 PORT = 8791
 PY = sys.executable
 
@@ -75,7 +76,7 @@ def record():
         srv.terminate()
 
 
-def compose():
+def compose(short: bool = False):
     marks = json.loads((REC / "marks.json").read_text(encoding="utf-8"))
     hm = json.loads((BASE / "outputs" / "tables" / "hm_scale_test.json").read_text(encoding="utf-8"))
     wait_min = round((marks["hm"]["dash"] - marks["hm"]["run"]) / 60)
@@ -112,14 +113,30 @@ def compose():
                                             "模型分析同样自动生成，说明工具在数千万行的数据上同样可以使用。"]),
         (outro, 0, 0, ["以上是电商运营助手从导入数据到得出结论的完整流程。", "全部代码已在 GitHub 开源。谢谢观看。"]),
     ]
+    if short:  # 2 分钟版：同一份录屏，操作过程加速播放，每段只留一句配音；第 5 个元素是播放倍速
+        pieces = [
+            ("raw", 0, marks["raw"]["end"], ["这是店铺导出的原始订单表，红色是取消订单，黄色是缺失客户编号。"], 1.0),
+            ("uci", 0, U["dash"], ["上传订单表后，程序自动识别客户编号、时间和金额等字段，点击开始分析。"], 1.8),
+            ("uci", U["dash"], U["rescue"], [("几秒后得到看板：5,860 个客户，4 个客群，960 人值得挽回。", "几秒后得到看板：5860 个客户，4 个客群，960 人值得挽回。")], 1.3),
+            ("uci", U["rescue"], U["stock"], ["挽回名单可以搜索，点击客户即可查看流失概率和建议。"], 1.5),
+            ("uci", U["stock"], U["analysis"], ["备货预警可以回看历史日期，检验当时的预警是否准确。"], 1.6),
+            ("uci", U["analysis"], U["download"], ["模型分析给出结论的依据：选 K、ROC 曲线、混淆矩阵和季节规律。"], 2.2),
+            ("uci", U["download"], U["end"], ["最后一键下载 Excel 运营报表。"], 1.8),
+            ("hm", 0, M["run"] + 3, [("再用 H&M 约 3,179 万行真实交易测试。", "再用 H 和 M 约三千一百七十九万行真实交易测试。")], 1.3),
+            (ff, 0, 0, [(f"实际运行约 {wait_min} 分钟，已快进。", f"实际运行约 {wait_min} 分钟，已快进。")], 1.0),
+            ("hm", M["dash"] - 0.5, M["end"], [(f"{hm['customers'] / 1e4:.0f} 万个客户，{hm['k']} 个客群，AUC {hm['auc']}，模型分析同样自动生成。",
+                                                 f"{hm['customers'] / 1e4:.0f} 万个客户，{hm['k']} 个客群，A U C {hm['auc']}，模型分析同样自动生成。")], 1.8),
+        ]
 
     # 配音
     items, plan = [], []
-    for i, (_, _, _, sents) in enumerate(pieces):
+    pieces = [pc if len(pc) == 5 else (*pc, 1.0) for pc in pieces]
+    tag = "s" if short else ""
+    for i, (_, _, _, sents, _) in enumerate(pieces):
         lines = []
         for j, sent in enumerate(sents):
             sub, say = sent if isinstance(sent, tuple) else (sent, sent)
-            w = WORK / "tts" / f"{i:02d}_{j}.wav"
+            w = WORK / "tts" / f"{tag}{i:02d}_{j}.wav"
             w.parent.mkdir(parents=True, exist_ok=True)
             items.append((say, w))
             lines.append((sub, w))
@@ -128,18 +145,18 @@ def compose():
 
     ff_exe = ffmpeg()
     parts = []
-    for i, ((src, a, b, _), lines) in enumerate(zip(pieces, plan)):
+    for i, ((src, a, b, _, speed), lines) in enumerate(zip(pieces, plan)):
         gap = 0.3
         subs, t = [], 0.4
         for k, (sub, w) in enumerate(lines):
             d = wav_len(w)
-            png = WORK / "subs" / f"{i:02d}_{k}.png"
+            png = WORK / "subs" / f"{tag}{i:02d}_{k}.png"
             png.parent.mkdir(parents=True, exist_ok=True)
             subprocess.run([PY, str(BASE / "video" / "web_pages.py"), "sub", str(png), sub], check=True)
             subs.append((png, t, t + d, w))
             t += d + gap
         audio_len = t
-        vid_len = (b - a) if isinstance(src, str) else 0
+        vid_len = (b - a) / speed if isinstance(src, str) else 0
         dur = max(vid_len, audio_len + 0.6)
         cmd = [ff_exe, "-y", "-loglevel", "error"]
         if isinstance(src, str):
@@ -151,28 +168,28 @@ def compose():
         for *_, w in subs:
             cmd += ["-i", str(w)]
         n = len(subs)
-        fl = [f"[0:v]fps=30,scale=1440:900,setsar=1,tpad=stop_mode=clone:stop_duration={dur:.2f},trim=0:{dur:.2f}[v0]"]
+        fl = [f"[0:v]setpts=(PTS-STARTPTS)/{speed},fps=30,scale=1440:900,setsar=1,tpad=stop_mode=clone:stop_duration={dur:.2f},trim=0:{dur:.2f}[v0]"]
         for k, (_, s0, s1, _) in enumerate(subs):
             fl.append(f"[v{k}][{k + 1}:v]overlay=0:770:enable='between(t,{s0:.2f},{s1:.2f})'[v{k + 1}]")
         for k, (_, s0, _, _) in enumerate(subs):
             ms = int(s0 * 1000)
             fl.append(f"[{n + k + 1}:a]aresample=48000,adelay={ms}|{ms}[a{k}]")
         fl.append("".join(f"[a{k}]" for k in range(n)) + f"amix=inputs={n}:normalize=0,apad,atrim=0:{dur:.2f}[aout]")
-        part = WORK / f"part_{i:02d}.mp4"
+        part = WORK / f"part_{tag}{i:02d}.mp4"
         cmd += ["-filter_complex", ";".join(fl), "-map", f"[v{n}]", "-map", "[aout]", "-c:v", "libx264", "-preset", "medium",
                 "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2", str(part)]
         subprocess.run(cmd, check=True)
         parts.append(part)
         print(f"第 {i + 1} 段：{dur:.1f} 秒")
-    lst = WORK / "parts.txt"
+    lst = WORK / f"parts{tag}.txt"
     lst.write_text("".join(f"file '{p.as_posix()}'\n" for p in parts), encoding="utf-8")
     subprocess.run([ff_exe, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy",
-                    "-movflags", "+faststart", str(OUT)], check=True)
-    print("完成：", OUT)
+                    "-movflags", "+faststart", str(OUT_SHORT if short else OUT)], check=True)
+    print("完成：", OUT_SHORT if short else OUT)
 
 
 if __name__ == "__main__":
     WORK.mkdir(parents=True, exist_ok=True)
     if "--compose-only" not in sys.argv:
         record()
-    compose()
+    compose(short="--short" in sys.argv)
