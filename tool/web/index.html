@@ -4,69 +4,87 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>电商运营助手</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2215%22 fill=%22%230F3D3E%22/%3E%3Cpath d=%22M9 20l5-6 4 4 5-8%22 stroke=%22%23F28C28%22 stroke-width=%223%22 fill=%22none%22/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2215%22 fill=%22%236D28D9%22/%3E%3Cpath d=%22M9 20l5-6 4 4 5-8%22 stroke=%22%23E9DFFF%22 stroke-width=%223%22 fill=%22none%22/%3E%3C/svg%3E">
 <script src="/static/chart.umd.min.js"></script>
 <style>
 :root{
-  --ink:#1F2A2A; --muted:#6B7B7B; --line:#E3EAEA; --bg:#F4F7F7; --card:#FFFFFF;
-  --teal:#0F3D3E; --teal2:#3E7C7B; --orange:#F28C28; --red:#C0392B; --green:#2E7D32; --sage:#8AA6A3;
-  --r:14px; --shadow:0 1px 2px rgba(15,61,62,.06),0 4px 16px rgba(15,61,62,.06);
+  --ink:#F5F3FB; --muted:#9490A6; --dim:#625E73; --line:#2C2A3A; --line2:#3A3550; --bg:#0A0910; --card:#151320; --card2:#1E1B2B; --cardL:#232031;
+  --teal:#B9A2FF; --teal2:#8B5CF6; --accent:#8B5CF6; --accent2:#B9A2FF; --deep:#6D28D9; --orange:#F5B451; --red:#FB7185; --green:#4ADE80; --sage:#625E73; --cyan:#38BDF8; --mint:#2DD4BF; --pink:#F472B6;
+  --r:18px; --shadow:0 0 0 1px rgba(255,255,255,.02),0 12px 32px rgba(0,0,0,.35);
 }
 *{box-sizing:border-box}
-body{margin:0;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:15px}
-header{background:var(--teal);color:#fff;padding:14px 28px;display:flex;align-items:center;gap:14px}
-header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.5px}
-header .sub{opacity:.75;font-size:13px}
+html{background:var(--bg)}
+body{margin:0;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--ink);font-size:15px;min-height:100vh;
+  background:radial-gradient(900px 520px at 6% -6%,rgba(124,77,255,.30),transparent 62%),radial-gradient(700px 480px at 100% 0%,rgba(109,40,217,.12),transparent 60%),var(--bg);background-attachment:fixed}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#2C2A3A;border-radius:99px}::-webkit-scrollbar-track{background:transparent}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:14px 28px;background:rgba(10,9,16,.72);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.05)}
+header .logo{width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#A78BFA,#6D28D9);display:flex;align-items:center;justify-content:center;box-shadow:0 0 18px rgba(139,92,246,.55)}
+header h1{font-size:19px;margin:0;font-weight:700;letter-spacing:.5px}
+header .sub{color:var(--muted);font-size:13px}
 header .spacer{flex:1}
-.steps{display:flex;gap:8px;font-size:13px}
-.steps span{padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.12);opacity:.65}
-.steps span.on{background:var(--orange);opacity:1;font-weight:700}
-main{max-width:1320px;margin:0 auto;padding:24px 24px 60px}
+.steps{display:flex;gap:4px;font-size:13px;padding:4px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
+.steps span{padding:7px 16px;border-radius:99px;color:var(--muted)}
+.steps span.on{background:var(--deep);color:#fff;font-weight:700;box-shadow:0 0 16px rgba(139,92,246,.5)}
+main{max-width:1320px;margin:0 auto;padding:26px 24px 60px}
 .view{display:none}.view.on{display:block}
-.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:20px 22px}
-h2{font-size:22px;margin:4px 0 6px}
-h3{font-size:16px;margin:0 0 12px;color:var(--teal)}
-.hint{color:var(--muted);font-size:13px}
-button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 18px;background:#E8EFEF;color:var(--teal);font-weight:600}
-button.primary{background:var(--orange);color:#fff;font-size:16px;padding:12px 26px}
-button.primary:hover{filter:brightness(.95)}
-button.ghost{background:transparent;border:1px solid var(--line)}
-input,select{font:inherit;padding:9px 11px;border:1px solid #CFDCDC;border-radius:9px;background:#fff;color:var(--ink);min-width:0}
-input:focus,select:focus{outline:2px solid var(--teal2);outline-offset:0}
+.row,.sec,.card,.kpis,#regRow{scroll-margin-top:84px}
+.card{position:relative;background:linear-gradient(180deg,#191626,#13111D);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:20px 22px;overflow:hidden}
+.card::before{content:"";position:absolute;left:18px;right:18px;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(185,162,255,.45),transparent);pointer-events:none}
+h2{font-size:24px;margin:4px 0 6px;font-weight:700}
+h3{font-size:15px;margin:0 0 14px;color:var(--ink);font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h3::before{content:"";width:8px;height:8px;border-radius:3px;background:var(--accent);box-shadow:0 0 10px var(--accent);flex:none}
+.hint{color:var(--muted);font-size:13px;font-weight:400}
+button{font:inherit;cursor:pointer;border:1px solid var(--line2);border-radius:12px;padding:10px 18px;background:var(--cardL);color:var(--ink);font-weight:600;transition:.15s}
+button:hover{border-color:var(--accent);background:#2A2540}
+button.primary{background:linear-gradient(180deg,#9B6BFF,#6D28D9);border-color:#9B6BFF;color:#fff;font-size:16px;padding:12px 26px;box-shadow:0 6px 22px rgba(124,58,237,.45)}
+button.primary:hover{filter:brightness(1.08)}
+button.ghost{background:transparent;border:1px solid var(--line2);color:var(--ink)}
+input,select{font:inherit;padding:9px 11px;border:1px solid var(--line2);border-radius:10px;background:#0F0E17;color:var(--ink);min-width:0;color-scheme:dark}
+input::placeholder{color:var(--dim)}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:0}
+input[type=checkbox]{accent-color:var(--accent)}
 /* 第 1 步 */
 .hero{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;margin-top:14px}
-.drop{border:2px dashed #B9CCCC;border-radius:var(--r);background:#fff;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:30px;transition:.15s}
-.drop.over{border-color:var(--orange);background:#FFF7EF}
-.drop .big{font-size:22px;font-weight:700;color:var(--teal)}
-.icon{width:64px;height:64px;border-radius:50%;background:#E8EFEF;display:flex;align-items:center;justify-content:center;font-size:30px;color:var(--teal2)}
+.drop{position:relative;border:1.5px dashed #4B3F78;border-radius:var(--r);background:radial-gradient(420px 220px at 50% 38%,rgba(139,92,246,.18),transparent 70%),linear-gradient(180deg,#191626,#13111D);min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:30px;transition:.15s;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--accent);box-shadow:0 0 0 4px rgba(139,92,246,.12)}
+.drop .big{font-size:22px;font-weight:700;color:var(--ink)}
+.icon{width:68px;height:68px;border-radius:20px;background:linear-gradient(145deg,#2A2246,#1B1630);border:1px solid #4B3F78;display:flex;align-items:center;justify-content:center;font-size:30px;color:var(--accent2);box-shadow:0 0 26px rgba(139,92,246,.35)}
 .examples{display:flex;flex-direction:column;gap:10px}
-.ex{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;text-align:left;font-weight:500;color:var(--ink)}
-.ex:hover{border-color:var(--teal2);background:#F7FBFB}
-.ex .dot{width:10px;height:10px;border-radius:50%;background:var(--teal2);flex:none}
+.ex{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card2);cursor:pointer;text-align:left;font-weight:500;color:var(--ink)}
+.ex:hover{border-color:var(--accent);background:#262038}
+.ex .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);flex:none}
 .ex[disabled]{opacity:.45;cursor:not-allowed}
 .features{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px}
-.feat{background:#fff;border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
-.feat b{display:block;color:var(--teal);margin-bottom:4px}
+.feat{background:linear-gradient(180deg,#191626,#13111D);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.feat{border-top:2px solid var(--accent)}.feat b{display:block;color:var(--accent2);margin-bottom:4px}
+.feat:nth-child(2){border-top-color:var(--red)}.feat:nth-child(2) b{color:#FDA4AF}.feat:nth-child(3){border-top-color:var(--cyan)}.feat:nth-child(3) b{color:#7DD3FC}.feat:nth-child(4){border-top-color:var(--green)}.feat:nth-child(4) b{color:#86EFAC}
+.ex:nth-child(2) .dot{background:var(--cyan);box-shadow:0 0 10px var(--cyan)}.ex:nth-child(3) .dot{background:var(--mint);box-shadow:0 0 10px var(--mint)}.ex:nth-child(4) .dot{background:var(--orange);box-shadow:0 0 10px var(--orange)}.ex:nth-child(5) .dot{background:var(--pink);box-shadow:0 0 10px var(--pink)}
 /* 第 2 步 */
 .grid2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(400px,1fr);gap:20px;align-items:start}
 .grid2>.card{min-width:0}
-.tablewrap{overflow:auto;max-height:260px;border:1px solid var(--line);border-radius:10px}
+.tablewrap{overflow:auto;max-height:260px;border:1px solid var(--line);border-radius:12px}
 table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}
-th{position:sticky;top:0;background:#F0F5F5;color:var(--teal);font-weight:700;z-index:1}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}
+th{position:sticky;top:0;background:#1E1B2B;color:var(--accent2);font-weight:700;z-index:1}
 .map{display:grid;grid-template-columns:150px minmax(0,1fr);gap:9px 12px;align-items:center}
 .map select,.map input{width:100%}
 .map label{text-align:right;color:var(--muted)}
 .map label.req::after{content:" *";color:var(--red)}
-.okchip{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:#E6F2E6;color:var(--green);margin-left:6px}
+.okchip{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;background:rgba(74,222,128,.14);color:var(--green);margin-left:6px}
+.okchip.no{background:rgba(251,113,133,.16);color:var(--red)}
 .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px}
-#v2 .bar{position:sticky;bottom:0;background:var(--bg);padding:12px 0;z-index:5;border-top:1px solid var(--line)}
+#v2 .bar{position:sticky;bottom:0;background:rgba(10,9,16,.9);backdrop-filter:blur(10px);padding:12px 0;z-index:5;border-top:1px solid var(--line)}
 .err{color:var(--red);font-weight:600}
 /* 看板 */
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:14px 0 18px}
-.kpi{background:#fff;border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px}
-.kpi .v{font-size:30px;font-weight:800;color:var(--teal);line-height:1.15}
-.kpi .l{color:var(--muted);font-size:13px;margin-top:4px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:16px 0 18px}
+.kpi{position:relative;overflow:hidden;background:linear-gradient(180deg,#1B1829,#13111D);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px}
+.kpi::after{content:"";position:absolute;right:-40px;top:-40px;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle,rgba(139,92,246,.28),transparent 70%)}
+.kpi:first-child{background:linear-gradient(150deg,#7C3AED,#4C1D95);border-color:#8B5CF6;box-shadow:0 10px 30px rgba(109,40,217,.35)}
+.kpi:first-child .l{color:#E4DAFF}
+.kpi .v{font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:31px;font-weight:600;color:var(--ink);line-height:1.15;position:relative;z-index:1}
+.kpi .l{color:var(--muted);font-size:13px;margin-top:6px;position:relative;z-index:1}
+.kpi:nth-child(2)::after{background:radial-gradient(circle,rgba(56,189,248,.28),transparent 70%)}.kpi:nth-child(3)::after{background:radial-gradient(circle,rgba(251,113,133,.28),transparent 70%)}.kpi:nth-child(4)::after{background:radial-gradient(circle,rgba(245,180,81,.26),transparent 70%)}
+.kpi:nth-child(2) .v{color:#7DD3FC}
 .kpi.warn .v{color:var(--orange)}.kpi.alert .v{color:var(--red)}.kpi.good .v{color:var(--green)}
 .row{display:grid;gap:18px;margin-bottom:18px}
 .r-seg{grid-template-columns:380px 1fr}
@@ -74,52 +92,56 @@ th{position:sticky;top:0;background:#F0F5F5;color:var(--teal);font-weight:700;z-
 .r-stock{grid-template-columns:1fr}
 .r-model{grid-template-columns:1fr 1fr}
 .segcards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.seg{border-radius:12px;padding:13px 14px;background:#F6F9F9;display:flex;gap:12px;align-items:flex-start}
-.seg .pct{flex:none;width:58px;height:58px;border-radius:50%;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px}
+.seg{border-radius:14px;padding:13px 14px;background:var(--card2);border:1px solid var(--line);display:flex;gap:12px;align-items:flex-start}
+.seg .pct{flex:none;width:58px;height:58px;border-radius:16px;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:15px;font-family:"Segoe UI",sans-serif;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
 .seg b{display:block;margin-bottom:2px}
 .seg .meta{font-size:12px;color:var(--muted)}
-.seg .plan{font-size:13px;margin-top:4px}
-.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700}
-.b-高{background:#FBE3E0;color:var(--red)}.b-中{background:#FFF1DD;color:#B5651D}.b-低{background:#E6F2E6;color:var(--green)}.b--{background:#EEE;color:#777}
-.list{max-height:440px;overflow:auto;border:1px solid var(--line);border-radius:10px}
-.list tr:hover td{background:#F7FBFB;cursor:pointer}
-.probbar{display:inline-block;width:70px;height:8px;border-radius:99px;background:#EEF2F2;vertical-align:middle;margin-right:6px;overflow:hidden}
-.probbar i{display:block;height:100%}
+.seg .plan{font-size:13px;margin-top:4px;color:#D9D4EA}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700}
+.b-高{background:rgba(251,113,133,.16);color:var(--red)}.b-中{background:rgba(245,180,81,.16);color:var(--orange)}.b-低{background:rgba(74,222,128,.14);color:var(--green)}.b--{background:#2C2A3A;color:var(--muted)}
+.list{max-height:440px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.list tr:hover td{background:#211C33;cursor:pointer}
+.probbar{display:inline-block;width:70px;height:8px;border-radius:99px;background:#2C2A3A;vertical-align:middle;margin-right:6px;overflow:hidden}
+.probbar i{display:block;height:100%;border-radius:99px}
 .cust .empty{color:var(--muted);padding:30px 0;text-align:center}
-.cust .name{font-size:22px;font-weight:800}
-.cust .gauge{height:28px;border-radius:99px;background:#EEF2F2;overflow:hidden;margin:6px 0 4px;position:relative}
-.cust .gauge i{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
-.cust .gauge span{position:absolute;left:12px;top:3px;font-weight:800;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.25)}
+.cust .name{font-size:22px;font-weight:700}
+.cust .gauge{height:28px;border-radius:99px;background:#2C2A3A;overflow:hidden;margin:6px 0 4px;position:relative}
+.cust .gauge i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;box-shadow:0 0 14px currentColor}
+.cust .gauge span{position:absolute;left:12px;top:3px;font-weight:700;color:#fff;text-shadow:0 0 4px rgba(0,0,0,.5)}
 .cust .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
-.cust .facts div{background:#F6F9F9;border-radius:10px;padding:10px}
-.cust .facts b{display:block;font-size:18px}
-.cust .adv{border-radius:10px;padding:12px 14px;font-weight:700}
-.banner{border-radius:12px;padding:14px 18px;font-weight:700;font-size:17px;color:#fff;margin-bottom:12px}
-.banner.alert{background:var(--red)}.banner.down{background:var(--teal2)}.banner.ok{background:var(--green)}.banner.na{background:var(--sage)}
-.banner small{display:block;font-weight:500;font-size:13px;opacity:.9;margin-top:3px}
+.cust .facts div{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px}
+.cust .facts b{display:block;font-size:18px;font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-weight:600}
+.cust .adv{border-radius:12px;padding:12px 14px;font-weight:700}
+.banner{border-radius:14px;padding:14px 18px;font-weight:700;font-size:17px;color:var(--ink);margin-bottom:12px;border:1px solid}
+.banner.alert{background:rgba(251,113,133,.12);border-color:rgba(251,113,133,.5);color:#FFC2CC}
+.banner.down{background:rgba(139,92,246,.14);border-color:rgba(139,92,246,.55);color:#DCD0FF}
+.banner.ok{background:rgba(74,222,128,.10);border-color:rgba(74,222,128,.45);color:#B8F5CD}
+.banner.na{background:var(--card2);border-color:var(--line2);color:var(--ink)}
+.banner small{display:block;font-weight:500;font-size:13px;opacity:.85;margin-top:3px;color:var(--ink)}
 .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
-.note{border-radius:10px;padding:10px 14px;background:#F6F9F9;font-size:14px;margin-top:10px}
-.loading{position:fixed;inset:0;background:rgba(244,247,247,.85);display:none;align-items:center;justify-content:center;z-index:50;flex-direction:column;gap:14px}
+.note{border-radius:12px;padding:10px 14px;background:var(--card2);border:1px solid var(--line);font-size:14px;margin-top:10px;color:#D9D4EA}
+.loading{position:fixed;inset:0;background:rgba(10,9,16,.82);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:50;flex-direction:column;gap:14px}
 .loading.on{display:flex}
-.spin{width:54px;height:54px;border-radius:50%;border:6px solid #D6E3E3;border-top-color:var(--orange);animation:sp 1s linear infinite}
+.spin{width:54px;height:54px;border-radius:50%;border:5px solid #2C2A3A;border-top-color:var(--accent);animation:sp 1s linear infinite;box-shadow:0 0 24px rgba(139,92,246,.45)}
 @keyframes sp{to{transform:rotate(360deg)}}
-.lstep{color:var(--teal);font-weight:700;font-size:17px}
+.lstep{color:var(--accent2);font-weight:700;font-size:17px}
 canvas{max-width:100%}
 .r-two{grid-template-columns:1fr 1fr}
-.sec{display:flex;align-items:baseline;gap:12px;margin:30px 0 12px;padding-top:18px;border-top:1px solid var(--line)}
+.sec{display:flex;align-items:baseline;gap:12px;margin:34px 0 14px;padding-top:20px;border-top:1px solid var(--line)}
 .sec h2{margin:0}
 .cm{display:grid;grid-template-columns:90px 1fr 1fr;gap:8px;max-width:440px;margin:6px auto 0}
-.cm div{border-radius:10px;padding:14px 10px;text-align:center}
+.cm div{border-radius:12px;padding:14px 10px;text-align:center}
 .cm .h{background:none;color:var(--muted);font-size:13px;padding:6px}
-.cm .c b{display:block;font-size:24px}
-.cm .ok{background:#E6F2E6;color:var(--green)}.cm .bad{background:#FBE3E0;color:var(--red)}
+.cm .c b{display:block;font-size:24px;font-family:"Segoe UI",sans-serif;font-weight:600}
+.cm .ok{background:rgba(139,92,246,.18);border:1px solid rgba(139,92,246,.5);color:#DCD0FF}.cm .bad{background:var(--card2);border:1px solid var(--line2);color:var(--muted)}
 .mini{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
-.mini span{background:#F6F9F9;border-radius:8px;padding:6px 10px;font-size:13px}
+.mini span{background:var(--card2);border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:13px}
 @media (max-width:1000px){.hero,.grid2,.r-seg,.r-rescue,.r-model,.r-two{grid-template-columns:1fr}.kpis,.features{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
 <header>
+  <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></div>
   <h1>电商运营助手</h1><span class="sub">订单表 → 客户分群 · 流失预警 · 备货预警</span>
   <span class="spacer"></span>
   <div class="steps"><span id="st1" class="on">① 选订单表</span><span id="st2">② 确认列</span><span id="st3">③ 运营看板</span></div>
@@ -131,7 +153,7 @@ canvas{max-width:100%}
     <div class="hint">支持 CSV / TXT / Excel / zip；数据只在这台电脑上分析，不会上传</div>
     <div class="hero">
       <div class="drop" id="drop" role="button" tabindex="0">
-        <div class="icon">⬆</div>
+        <div class="icon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg></div>
         <div class="big">拖到这里，或点击选择文件</div>
         <div class="hint">至少要有：客户编号、下单时间、金额（或 数量 + 单价）</div>
         <input type="file" id="file" accept=".csv,.txt,.xlsx,.xls,.zip" hidden>
@@ -247,7 +269,17 @@ const $ = s => document.querySelector(s);
 const S = {info:null, dash:null, charts:{}};
 const money = (v, c) => (c||'') + Number(v).toLocaleString('zh-CN', {maximumFractionDigits: 0});
 const pct = v => v == null ? '-' : Math.round(v * 100) + '%';
-const riskColor = p => p == null ? '#AAB' : p >= .6 ? '#C0392B' : p >= .3 ? '#E39A2D' : '#2E7D32';
+const riskColor = p => p == null ? '#625E73' : p >= .6 ? '#FB7185' : p >= .3 ? '#F5B451' : '#4ADE80';
+// 暗色主题配色：后端给的客群颜色换成紫色系
+const SEGC = {'#2E7D32':'#8B5CF6', '#F28C28':'#FB7185', '#3E7C7B':'#38BDF8', '#8AA6A3':'#5B5670'};
+const segc = c => SEGC[(c||'').toUpperCase()] || c;
+// 紫色渐变（亮顶 → 深底），横条形图从左到右
+function pgrad(ctx, horiz, hi, cy){ const ch = ctx.chart, a = ch.chartArea; if (!a) return hi ? '#8B5CF6' : '#3A3550';
+  const g = horiz ? ch.ctx.createLinearGradient(a.left,0,a.right,0) : ch.ctx.createLinearGradient(0,a.bottom,0,a.top);
+  if (hi && cy){ g.addColorStop(0,'#0E7490'); g.addColorStop(1,'#7DD3FC'); } else if (hi){ g.addColorStop(0,'#5C34D2'); g.addColorStop(1,'#C4AAFF'); } else { g.addColorStop(0,'#24212F'); g.addColorStop(1,'#46405C'); } return g; }
+function afill(ctx, _o, rgb){ rgb = rgb || '139,92,246'; const ch = ctx.chart, a = ch.chartArea; if (!a) return `rgba(${rgb},.2)`;
+  const g = ch.ctx.createLinearGradient(0,a.top,0,a.bottom); g.addColorStop(0,`rgba(${rgb},.42)`); g.addColorStop(1,`rgba(${rgb},0)`); return g; }
+const cfill = c => afill(c, null, '56,189,248');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 function go(n){
@@ -309,7 +341,7 @@ function showMapping(info){
 function mapping(){ const m = {}; document.querySelectorAll('#map select').forEach(s => m[s.dataset.k] = s.value); return m; }
 function chk(){
   const m = mapping(); const ok = m.customer_id && m.date && (m.amount || (m.quantity && m.price));
-  $('#okchip').innerHTML = ok ? '<span class="okchip">必填项已齐</span>' : '<span class="okchip" style="background:#FBE3E0;color:#C0392B">还缺必填项</span>';
+  $('#okchip').innerHTML = ok ? '<span class="okchip">必填项已齐</span>' : '<span class="okchip no">还缺必填项</span>';
   return ok;
 }
 async function reread(){
@@ -333,9 +365,11 @@ $('#run').onclick = async () => {
 
 /* ---------- 第 3 步：看板 ---------- */
 function chart(id, cfg){ if (S.charts[id]) S.charts[id].destroy(); S.charts[id] = new Chart($('#'+id), cfg); }
-Chart.defaults.font.family = '"Microsoft YaHei", system-ui, sans-serif'; Chart.defaults.color = '#4A5A5A';
+Chart.defaults.font.family = '"Microsoft YaHei", system-ui, sans-serif'; Chart.defaults.color = '#9490A6'; Chart.defaults.borderColor = 'rgba(255,255,255,.06)';
+Chart.defaults.plugins.tooltip.backgroundColor = '#1E1B2B'; Chart.defaults.plugins.tooltip.borderColor = '#3A3550'; Chart.defaults.plugins.tooltip.borderWidth = 1; Chart.defaults.plugins.tooltip.padding = 10;
 
 function showDash(d){
+  d.segments.forEach(s => s.color = segc(s.color)); ((d.analysis||{}).radar||[]).forEach(r => r.color = segc(r.color));
   S.dash = d; go(3);
   $('#dTitle').textContent = d.shop + ' · 运营看板';
   $('#dSub').textContent = `数据 ${d.range}（以最后一天为“今天”）· 流失 = ${d.horizon} 天没再买`;
@@ -347,7 +381,7 @@ function showDash(d){
     <div class="kpi alert"><div class="v">${d.rescue.count.toLocaleString()} 人</div><div class="l">值得挽回（累计消费 ${money(d.rescue.money, d.cur)}）</div></div>
     <div class="kpi ${lv==='alert'?'alert':lv==='down'?'warn':'good'}"><div class="v">${stockTxt}</div><div class="l">未来 30 天备货建议</div></div>`;
   // 客群
-  chart('cSeg', {type:'doughnut', data:{labels:d.segments.map(s=>s.name), datasets:[{data:d.segments.map(s=>s.count), backgroundColor:d.segments.map(s=>s.color), borderWidth:2, borderColor:'#fff'}]},
+  chart('cSeg', {type:'doughnut', data:{labels:d.segments.map(s=>s.name), datasets:[{data:d.segments.map(s=>s.count), backgroundColor:d.segments.map(s=>s.color), borderWidth:3, borderColor:'#151320', hoverOffset:6}]},
     options:{cutout:'62%', plugins:{legend:{position:'bottom', labels:{boxWidth:12, padding:12}}, tooltip:{callbacks:{label:c=>` ${c.label}：${c.raw.toLocaleString()} 人（${d.segments[c.dataIndex].pct}%）`}}}}});
   $('#segs').innerHTML = d.segments.map(s => `<div class="seg"><div class="pct" style="background:${s.color}">${s.pct}%</div><div>
     <b>${esc(s.name)}</b><div class="meta">${s.count.toLocaleString()} 人 · ${Math.round(s.R)} 天前买过 · 平均 ${s.F} 单 · 消费 ${money(s.M, d.cur)}</div>
@@ -363,13 +397,13 @@ function showDash(d){
   $('#mInfo').innerHTML = m.auc == null ? `<div class="note">${esc(m.note)}</div>` :
     `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="badge ${good?'b-低':'b-中'}" style="font-size:14px">AUC ${m.auc}</span>
      <span class="hint">F1 ${m.f1} · 历史流失率 ${esc(m.churn_rate)}</span></div><div class="note">${esc(m.note)}</div>`;
-  chart('cImp', {type:'bar', data:{labels:d.importance.map(x=>x.name), datasets:[{data:d.importance.map(x=>x.v), backgroundColor:'#3E7C7B', borderRadius:5}]},
-    options:{indexAxis:'y', plugins:{legend:{display:false}, title:{display:true, text:'哪些信号最能预测流失'}}, scales:{x:{grid:{color:'#EEF2F2'}}, y:{grid:{display:false}}}}});
+  chart('cImp', {type:'bar', data:{labels:d.importance.map(x=>x.name), datasets:[{data:d.importance.map(x=>x.v), backgroundColor:c=>pgrad(c, true, c.dataIndex===0), borderRadius:6}]},
+    options:{indexAxis:'y', plugins:{legend:{display:false}, title:{display:true, text:'哪些信号最能预测流失', color:'#F5F3FB'}}, scales:{x:{grid:{color:'rgba(255,255,255,.06)'}}, y:{grid:{display:false}}}}});
   // 画像
   const pk = Object.keys(d.portrait);
   if (pk.length){
     const p = d.portrait[pk[0]]; $('#pBox').textContent = `${pk[0]}：每个客群里的占比（%）`; $('#cPor').style.display='block';
-    const pal = ['#0F3D3E','#3E7C7B','#8AA6A3','#F28C28','#E9C46A','#C0392B','#2E7D32','#6B7B7B','#B5651D','#A3C4BC','#D4A373','#CCD5D5'];
+    const pal = ['#8B5CF6','#C4B5FD','#6D28D9','#FB7185','#F5B451','#4ADE80','#38BDF8','#A78BFA','#5B5670','#E9DFFF','#F472B6','#3A3550'];
     chart('cPor', {type:'bar', data:{labels:p.rows.map(r=>r.seg), datasets:p.columns.map((c,i)=>({label:c, data:p.rows.map(r=>r.values[i]), backgroundColor:pal[i%pal.length]}))},
       options:{indexAxis:'y', scales:{x:{stacked:true, max:100}, y:{stacked:true}}, plugins:{legend:{position:'bottom', labels:{boxWidth:10, font:{size:11}}}}}});
     $('#pCard').style.display=''; document.querySelector('.r-model').style.gridTemplateColumns='';
@@ -380,13 +414,13 @@ function showDash(d){
 
 /* ---------- 模型分析 ---------- */
 function renderAnalysis(d){
-  const a = d.analysis || {}; const cur = d.cur; const grid = {color:'#EEF2F2'};
+  const a = d.analysis || {}; const cur = d.cur; const grid = {color:'rgba(255,255,255,.06)'};
   // 选 K：SSE（越低越紧凑）+ 轮廓系数（越高越好）
   const ks = a.kscan || [];
   if (ks.length){
     chart('cK', {type:'line', data:{labels:ks.map(x=>'K='+x.k), datasets:[
-      {label:'轮廓系数（越高越好）', data:ks.map(x=>x.sil), borderColor:'#F28C28', backgroundColor:'#F28C28', yAxisID:'y1', borderWidth:3, pointRadius:ks.map(x=>x.k===d.k?8:4)},
-      {label:'簇内误差平方和 SSE', data:ks.map(x=>x.sse), borderColor:'#3E7C7B', backgroundColor:'#3E7C7B', yAxisID:'y', borderDash:[5,4], borderWidth:2}]},
+      {label:'轮廓系数（越高越好）', data:ks.map(x=>x.sil), borderColor:'#B9A2FF', backgroundColor:'#B9A2FF', yAxisID:'y1', borderWidth:3, tension:.35, pointBackgroundColor:ks.map(x=>x.k===d.k?'#fff':'#B9A2FF'), pointRadius:ks.map(x=>x.k===d.k?8:4)},
+      {label:'簇内误差平方和 SSE', data:ks.map(x=>x.sse), borderColor:'#625E73', backgroundColor:'#625E73', yAxisID:'y', borderDash:[5,4], borderWidth:2, tension:.35}]},
       options:{scales:{y:{position:'left', grid, title:{display:true, text:'SSE'}}, y1:{position:'right', grid:{display:false}, title:{display:true, text:'轮廓系数'}}},
         plugins:{legend:{position:'bottom', labels:{boxWidth:12}}}}});
     const b = ks.find(x=>x.k===d.k) || ks[0];
@@ -395,13 +429,13 @@ function renderAnalysis(d){
   // 雷达
   chart('cRadar', {type:'radar', data:{labels:['最近购买（R）','购买次数（F）','消费金额（M）'],
     datasets:(a.radar||[]).map(r=>({label:r.name, data:r.v, borderColor:r.color, backgroundColor:r.color+'22', borderWidth:2, pointRadius:3}))},
-    options:{scales:{r:{min:0, max:100, ticks:{display:false}, grid:{color:'#E3EAEA'}}}, plugins:{legend:{position:'bottom', labels:{boxWidth:12}}}}});
+    options:{scales:{r:{min:0, max:100, ticks:{display:false}, grid:{color:'rgba(255,255,255,.08)'}, angleLines:{color:'rgba(255,255,255,.08)'}, pointLabels:{color:'#D9D4EA'}}}, plugins:{legend:{position:'bottom', labels:{boxWidth:12}}}}});
   // ROC + 混淆矩阵
   if (a.roc){
     $('#rocBox').innerHTML = `<span class="badge b-低" style="font-size:14px">AUC ${a.roc.auc}</span> <span class="hint">曲线越靠左上越好；虚线是随机猜测</span>`;
     chart('cRoc', {type:'scatter', data:{datasets:[
-      {label:'流失模型', data:a.roc.fpr.map((x,i)=>({x, y:a.roc.tpr[i]})), showLine:true, borderColor:'#C0392B', borderWidth:3, pointRadius:0},
-      {label:'随机猜测', data:[{x:0,y:0},{x:1,y:1}], showLine:true, borderColor:'#AAB', borderDash:[5,5], pointRadius:0}]},
+      {label:'流失模型', data:a.roc.fpr.map((x,i)=>({x, y:a.roc.tpr[i]})), showLine:true, borderColor:'#B9A2FF', borderWidth:3, pointRadius:0, fill:'origin', backgroundColor:afill},
+      {label:'随机猜测', data:[{x:0,y:0},{x:1,y:1}], showLine:true, borderColor:'#625E73', borderDash:[5,5], pointRadius:0}]},
       options:{scales:{x:{min:0, max:1, grid, title:{display:true, text:'误报率（留存客户被判为流失）'}}, y:{min:0, max:1, grid, title:{display:true, text:'命中率（流失客户被找出）'}}},
         plugins:{legend:{position:'bottom', labels:{boxWidth:12}}}}});
   } else { $('#rocBox').innerHTML = `<div class="note">${esc(d.model.note || '没有训练流失模型')}</div>`; if (S.charts.cRoc) S.charts.cRoc.destroy(); }
@@ -414,26 +448,26 @@ function renderAnalysis(d){
   } else $('#cmBox').innerHTML = '<div class="note">没有训练流失模型，无法给出混淆矩阵。</div>';
   // 时间规律
   const se = a.season || {};
-  if (se.month) chart('cMonth', {type:'bar', data:{labels:se.month.x, datasets:[{label:'月销售额', data:se.month.y, backgroundColor:'#3E7C7B', borderRadius:4}]},
+  if (se.month) chart('cMonth', {type:'bar', data:{labels:se.month.x, datasets:[{label:'月销售额', data:se.month.y, backgroundColor:c=>pgrad(c, false, c.raw===Math.max(...se.month.y)), borderRadius:6}]},
     options:{plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}, ticks:{maxTicksLimit:14}}, y:{grid, ticks:{callback:v=>money(v,cur)}}}}});
   if (se.week){ const mx = Math.max(...se.week.y);
-    chart('cWeek', {type:'bar', data:{labels:se.week.x, datasets:[{label:'日均销售额', data:se.week.y, backgroundColor:se.week.y.map(v=>v===mx?'#F28C28':'#8AA6A3'), borderRadius:4}]},
+    chart('cWeek', {type:'bar', data:{labels:se.week.x, datasets:[{label:'日均销售额', data:se.week.y, backgroundColor:c=>pgrad(c, false, c.raw===mx, true), borderRadius:8}]},
       options:{plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}}, y:{grid, ticks:{callback:v=>money(v,cur)}}}}}); }
-  if (se.trend) chart('cTrend', {type:'line', data:{labels:se.trend.x, datasets:[{label:'趋势（周平均）', data:se.trend.y, borderColor:'#0F3D3E', borderWidth:2, pointRadius:0, tension:.3, fill:true, backgroundColor:'#0F3D3E14'}]},
+  if (se.trend) chart('cTrend', {type:'line', data:{labels:se.trend.x, datasets:[{label:'趋势（周平均）', data:se.trend.y, borderColor:'#38BDF8', borderWidth:2.5, pointRadius:0, tension:.35, fill:true, backgroundColor:cfill}]},
     options:{plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}, ticks:{maxTicksLimit:10}}, y:{grid, ticks:{callback:v=>money(v,cur)}}}}});
   if (se.test){
     $('#fcBox').innerHTML = se.test.mape == null ? '' : `<span class="badge b-中" style="font-size:14px">MAPE ${Math.round(se.test.mape*100)}%</span> <span class="hint">用之前的数据预测最后 28 天，再和真实销量比较（越低越准）</span>`
     if (se.test.mape != null && se.test.mape > 0.8) $('#fcBox').innerHTML += '<div class="note">误差很大：最后几周的销量和之前差别很大（例如数据在月中截断、或店铺停业），这段预测仅供参考。</div>';
     chart('cFc', {type:'line', data:{labels:se.test.x, datasets:[
-      {label:'真实销量', data:se.test.actual, borderColor:'#6B7B7B', borderWidth:2, pointRadius:2},
-      {label:'模型预测', data:se.test.pred, borderColor:'#F28C28', borderWidth:3, borderDash:[6,4], pointRadius:0}]},
+      {label:'真实销量', data:se.test.actual, borderColor:'#9490A6', borderWidth:2, pointRadius:2, pointBackgroundColor:'#9490A6'},
+      {label:'模型预测', data:se.test.pred, borderColor:'#38BDF8', borderWidth:3, borderDash:[6,4], pointRadius:0}]},
       options:{interaction:{mode:'index', intersect:false}, scales:{x:{grid:{display:false}}, y:{grid, ticks:{callback:v=>money(v,cur)}}}, plugins:{legend:{position:'bottom', labels:{boxWidth:12}}}}});
   } else $('#fcBox').innerHTML = '<div class="note">历史太短（少于 84 天），不做预测检验。</div>';
   // 地区对比
   const rg = a.regions;
   if (rg){
     $('#regRow').style.display = '';
-    const col = n => (d.segments.find(s=>s.name===n)||{}).color || '#8AA6A3';
+    const col = n => (d.segments.find(s=>s.name===n)||{}).color || '#5B5670';
     chart('cReg', {type:'bar', data:{labels:rg.regions.map((r,i)=>`${r}（${rg.n[i].toLocaleString()} 人）`),
       datasets:rg.segments.map((sg,i)=>({label:sg, data:rg.values[i], backgroundColor:col(sg)}))},
       options:{indexAxis:'y', scales:{x:{stacked:true, max:100, grid}, y:{stacked:true, grid:{display:false}}}, plugins:{legend:{position:'bottom', labels:{boxWidth:12}}}}});
@@ -457,7 +491,7 @@ async function lookup(){
   try {
     const c = await api('/api/customer?id=' + encodeURIComponent(id)); const col = riskColor(c.prob);
     $('#cbox').innerHTML = `<div class="name">客户 ${esc(c.id)} <span class="hint" style="font-size:14px">${esc(c.region)}</span></div>
-      <span class="badge" style="background:#E8EFEF;color:#0F3D3E">${esc(c.seg)}</span>
+      <span class="badge" style="background:rgba(139,92,246,.18);color:#DCD0FF">${esc(c.seg)}</span>
       <div class="facts"><div><b>${c.R} 天</b><span class="hint">距上次购买</span></div><div><b>${c.F} 单</b><span class="hint">订单数</span></div><div><b>${money(c.M, c.cur)}</b><span class="hint">累计消费</span></div></div>
       <div class="hint">未来 ${S.dash.horizon} 天流失概率</div>
       <div class="gauge"><i style="width:${Math.max((c.prob||0)*100, 4)}%;background:${col}"></i><span>${pct(c.prob)}</span></div>
@@ -480,19 +514,19 @@ function renderStock(st, isNow){
   const pad = (arr, from, len) => Array.from({length:m}, (_,i)=> i>=from && i<from+len ? arr[i-from] : null);
   const fx = st.actual ? st.actual.x.length : 0;
   const ds = [
-    {label:'过去销量（7 天平均）', data:pad(st.hist.y,0,n), borderColor:'#6B7B7B', borderWidth:2, pointRadius:0, tension:.25},
-    {label:'过去 30 天日均', data:Array.from({length:m},(_,i)=> i>=n-30 && i<n ? st.past : null), borderColor:'#3E7C7B', borderWidth:3, pointRadius:0},
+    {label:'过去销量（7 天平均）', data:pad(st.hist.y,0,n), borderColor:'#9490A6', borderWidth:2, pointRadius:0, tension:.25},
+    {label:'过去 30 天日均', data:Array.from({length:m},(_,i)=> i>=n-30 && i<n ? st.past : null), borderColor:'#8B5CF6', borderWidth:3, pointRadius:0},
   ];
   const fl = Math.max(fx, 30);
   const L = labels.slice(); for (let i = m; i < n + fl; i++) L.push('');
   const pad2 = v => Array.from({length:L.length},(_,i)=> i>=n ? v : null);
   ds.forEach(x => { while (x.data.length < L.length) x.data.push(null); });
-  ds.push({label:'预警线（× 1.5）', data:pad2(st.threshold), borderColor:'#C0392B', borderDash:[6,5], borderWidth:2, pointRadius:0});
-  if (st.forecast != null) ds.push({label:'预计未来 30 天日均', data:pad2(st.forecast), borderColor:'#F28C28', borderWidth:5, pointRadius:0});
+  ds.push({label:'预警线（× 1.5）', data:pad2(st.threshold), borderColor:'#FB7185', borderDash:[6,5], borderWidth:2, pointRadius:0});
+  if (st.forecast != null) ds.push({label:'预计未来 30 天日均', data:pad2(st.forecast), borderColor:'#38BDF8', borderWidth:5, pointRadius:0});
   if (st.actual) { const a = pad(st.actual.y, n, st.actual.x.length); while (a.length < L.length) a.push(null);
-    ds.push({label:'事后实际（7 天平均）', data:a, borderColor:'#2E7D32', borderDash:[3,4], borderWidth:2, pointRadius:0}); }
+    ds.push({label:'事后实际（7 天平均）', data:a, borderColor:'#4ADE80', borderDash:[3,4], borderWidth:2, pointRadius:0}); }
   chart('cStock', {type:'line', data:{labels:L, datasets:ds}, options:{interaction:{mode:'index', intersect:false},
-    scales:{x:{ticks:{maxTicksLimit:10, autoSkip:true}, grid:{display:false}}, y:{grid:{color:'#EEF2F2'}, ticks:{callback:v=>money(v, cur)}}},
+    scales:{x:{ticks:{maxTicksLimit:10, autoSkip:true}, grid:{display:false}}, y:{grid:{color:'rgba(255,255,255,.06)'}, ticks:{callback:v=>money(v, cur)}}},
     plugins:{legend:{position:'bottom', labels:{boxWidth:14}}}}});
   $('#sHint').textContent = isNow ? '（默认是数据最后一天的第二天；可以选过去的日期，看当时会不会报警、事后准不准）' : '';
   $('#sNext').innerHTML = (d.stock.next7||[]).length ? '<b>下周每天大概卖多少（排班、日常补货用）：</b> ' +

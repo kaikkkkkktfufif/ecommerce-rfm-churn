@@ -17,21 +17,23 @@ BASE = Path(__file__).resolve().parent.parent
 OUT = BASE / "video" / "_web"
 W, H = 1440, 900
 CSS = """
-body{margin:0;font-family:'Microsoft YaHei',sans-serif;background:#F1F5F5;color:#1F2A2A}
+body{margin:0;font-family:'Microsoft YaHei',sans-serif;color:#F5F3FB;min-height:100vh;
+  background:radial-gradient(900px 520px at 6% -6%,rgba(124,77,255,.30),transparent 62%),#0A0910}
 .wrap{padding:34px 48px}
-.kick{color:#E8833A;font-weight:700;letter-spacing:2px;font-size:15px}
-h1{margin:6px 0 4px;font-size:30px;color:#0F3D3E}
-.sub{color:#4A5A5A;font-size:16px;margin-bottom:18px}
-table{border-collapse:collapse;background:#fff;font-size:14px;box-shadow:0 2px 10px rgba(15,61,62,.12)}
-th{background:#0F3D3E;color:#fff;padding:8px 10px;text-align:left;font-weight:600}
-td{padding:7px 10px;border-bottom:1px solid #E3EAEA;white-space:nowrap;max-width:300px;overflow:hidden;text-overflow:ellipsis}
-tr.bad td{background:#FBE3E0}
-tr.miss td{background:#FFF4D6}
-.legend span{display:inline-block;padding:3px 10px;border-radius:4px;margin-right:12px;font-size:14px}
+.kick{color:#B9A2FF;font-weight:700;letter-spacing:2px;font-size:15px}
+h1{margin:6px 0 4px;font-size:30px;color:#F5F3FB}
+.sub{color:#9490A6;font-size:16px;margin-bottom:18px}
+table{border-collapse:collapse;background:#151320;font-size:14px;border:1px solid #2C2A3A;border-radius:12px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.4)}
+th{background:#1E1B2B;color:#B9A2FF;padding:8px 10px;text-align:left;font-weight:600}
+td{padding:7px 10px;border-bottom:1px solid #2C2A3A;white-space:nowrap;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+tr.bad td{background:rgba(251,113,133,.18);color:#FFC2CC}
+tr.miss td{background:rgba(245,180,81,.16);color:#FBDDA6}
+.legend span{display:inline-block;padding:3px 10px;border-radius:6px;margin-right:12px;font-size:14px}
 .tabs{display:flex;gap:8px;margin:0 0 12px}
-.tab{padding:7px 14px;border-radius:6px 6px 0 0;background:#DDE7E6;font-size:14px}
-.tab.on{background:#0F3D3E;color:#fff}
+.tab{padding:7px 14px;border-radius:99px;background:#1E1B2B;border:1px solid #2C2A3A;color:#9490A6;font-size:14px}
+.tab.on{background:#6D28D9;border-color:#8B5CF6;color:#fff}
 .sheet{display:flex;gap:28px;align-items:flex-start}
+.sheet b{display:block;margin-bottom:8px;color:#F5F3FB}
 """
 
 
@@ -53,8 +55,8 @@ def raw():
         rows.append(f"<tr class='{cls}'>{cells}</tr>")
     head = "".join(f"<th>{html.escape(str(c))}</th>" for c in show.columns)
     body = (f"<table><tr>{head}</tr>{''.join(rows)}</table><p class='legend' style='margin-top:16px'>"
-            "<span style='background:#FBE3E0'>红色：以 C 开头的取消订单（数量为负）</span>"
-            "<span style='background:#FFF4D6'>黄色：缺失客户编号</span></p>")
+            "<span style='background:rgba(251,113,133,.18);color:#FFC2CC'>红色：以 C 开头的取消订单（数量为负）</span>"
+            "<span style='background:rgba(245,180,81,.16);color:#FBDDA6'>黄色：缺失客户编号</span></p>")
     (OUT / "raw.html").write_text(page("店铺后台导出的原始订单表", "第 1 步 · 导入之前",
         "英国 UCI 礼品批发店，Online Retail II，每行是一件商品的购买记录（节选自原始文件）", body), encoding="utf-8")
 
@@ -83,13 +85,20 @@ def excel(path):
 
 
 def card(png, title, sub):
-    from PIL import Image, ImageDraw, ImageFont
-    im = Image.new("RGB", (W, H), "#0F3D3E")
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+    im = Image.new("RGB", (W, H), "#0A0910")
+    glow = Image.new("RGB", (W, H), "#0A0910")
+    ImageDraw.Draw(glow).ellipse((-260, -320, 760, 520), fill="#4C1D95")
+    ImageDraw.Draw(glow).ellipse((980, 520, 1700, 1180), fill="#0C4A6E")
+    im = Image.blend(im, glow.filter(ImageFilter.GaussianBlur(170)), 0.85)
     d = ImageDraw.Draw(im)
     f1 = ImageFont.truetype("C:/Windows/Fonts/msyhbd.ttc", 58)
     f2 = ImageFont.truetype("C:/Windows/Fonts/msyh.ttc", 28)
-    d.text((110, 330), title, font=f1, fill="#FFFFFF")
-    d.text((112, 430), sub, font=f2, fill="#F2C14E")
+    d.rounded_rectangle((110, 268, 176, 334), radius=18, fill="#7C3AED")
+    d.line([(126, 312), (140, 296), (150, 306), (162, 288)], fill="#FFFFFF", width=5, joint="curve")
+    d.text((110, 360), title, font=f1, fill="#F5F3FB")
+    d.rounded_rectangle((112, 452, 172, 456), radius=2, fill="#38BDF8")
+    d.text((112, 474), sub, font=f2, fill="#B9A2FF")
     im.save(png)
 
 
@@ -101,7 +110,7 @@ def sub(png, text):
     d = ImageDraw.Draw(im)
     tw = d.textlength(text, font=f)
     x = (W - tw) / 2
-    d.rounded_rectangle((x - 24, 30, x + tw + 24, 92), radius=10, fill=(15, 30, 30, 200))
+    d.rounded_rectangle((x - 26, 28, x + tw + 26, 94), radius=16, fill=(21, 19, 32, 225), outline=(139, 92, 246, 200), width=2)
     d.text((x, 38), text, font=f, fill="#FFFFFF")
     im.save(png)
 

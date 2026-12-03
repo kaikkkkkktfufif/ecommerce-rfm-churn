@@ -26,7 +26,7 @@ data/raw/          原始下载文件（不进仓库）
 data/cleaned/      清洗后的 CSV（不进仓库）
 src/               代码，按编号顺序运行
 outputs/figures/   所有图
-report/            期末报告（期末报告.docx，build_report.js 生成）；汇报PPT.pptx（41 页，带讲稿备注，build_ppt.js 生成）
+report/            期末报告（期末报告.docx，build_report.js 生成）；汇报PPT.pptx（41 页，带讲稿备注，build_ppt.js 生成）；汇报PPT_第三版.pptx（20 页约 12 分钟答辩版，荧光绿暗色风，内嵌网页截图与演示视频，ppt_v3/build.js 生成）
 docs/              一周冲刺计划、数据说明、参考项目
 baseline/          基线项目原版 notebook（别人写的，Apache-2.0，未修改）
 video/             演示视频：电商运营助手_演示录屏.mp4（图形界面应用演示，本机真实录屏 + 中文讲解，record_gui_demo.py）；代码运行与应用演示_录屏.mp4（命令行录屏）；项目演示.mp4（汇报幻灯片）

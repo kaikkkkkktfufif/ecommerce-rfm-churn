@@ -14,12 +14,12 @@ const WEB = path.join(ROOT, "video", "_web");
 const SIZE = { width: 1440, height: 900 };
 const marks = {};
 
-// 画面上显示一个橙色圆点代表鼠标（录像本身不带鼠标）
+// 画面上显示一个紫色圆点代表鼠标（录像本身不带鼠标）
 const CURSOR = () => {
   window.addEventListener("DOMContentLoaded", () => {
     const c = document.createElement("div");
-    Object.assign(c.style, { position: "fixed", width: "24px", height: "24px", borderRadius: "50%", background: "rgba(232,131,58,.45)",
-      border: "2px solid #E8833A", zIndex: 2147483647, pointerEvents: "none", left: "-60px", top: "-60px",
+    Object.assign(c.style, { position: "fixed", width: "24px", height: "24px", borderRadius: "50%", background: "rgba(185,162,255,.40)",
+      border: "2px solid #E9DFFF", boxShadow: "0 0 14px rgba(139,92,246,.9)", zIndex: 2147483647, pointerEvents: "none", left: "-60px", top: "-60px",
       transform: "translate(-50%,-50%)", transition: "transform .12s" });
     document.body.appendChild(c);
     addEventListener("mousemove", (e) => { c.style.left = e.clientX + "px"; c.style.top = e.clientY + "px"; }, true);
