@@ -26,7 +26,10 @@ p.layout = "LAYOUT_WIDE";
 p.title = "基于电商数据的用户行为分析与客群分群";
 p.author = "罗祺骞、游泓柯";
 p.defineSlideMaster({ title: "BG", background: { color: K.bg } });
-const T = (s, text, o) => s.addText(text, { margin: 0, isTextBox: true, fontFace: YH, color: K.fg, valign: "top", fontSize: 12, ...o });
+// 等宽数字里的汉字单位（个、次、倍、分钟…）改用雅黑小一号，避免等宽字体把汉字撑得很宽
+const cjkUnit = (text, o) => (typeof text === "string" && o && (o.fontFace === NUML || o.fontFace === NUMS) && /[一-鿿]/.test(text)
+  ? text.split(/([一-鿿]+)/).filter(Boolean).map((t) => ({ text: t, options: /[一-鿿]/.test(t) ? { fontFace: YH, fontSize: Math.round((o.fontSize || 12) * 0.6) } : {} })) : text);
+const T = (s, text, o) => s.addText(cjkUnit(text, o), { margin: 0, isTextBox: true, fontFace: YH, color: K.fg, valign: "top", fontSize: 12, ...o });
 const img = (s, f, x, y, w, h, o) => s.addImage({ path: f, x, y, w, h, ...o });
 
 // ---------- 组件 ----------
@@ -49,6 +52,7 @@ function cardHead(s, x, y, w, icon, title, pill) {
     T(s, pill, { x: x + w - pw - 0.22, y: y + 0.25, w: pw, h: 0.3, fontSize: 9, color: K.sub, align: "center", valign: "middle" });
   }
 }
+const big = (n, c) => path.join(A, `big_${n}_${c}.png`);
 const NAV = ["项目起点", "探索过程", "研究成果", "不足与总结"];
 let pageNo = 0;
 function slide(cur, title, sub, srcText) {
@@ -77,14 +81,26 @@ function slide(cur, title, sub, srcText) {
   if (srcText) T(s, "来源：" + srcText, { x: 0.6, y: 7.1, w: 11, h: 0.22, fontSize: 8, color: K.dim });
   return s;
 }
+// 图片尺寸（PNG 头）；截图一律按原比例放置，不拉伸、不裁切
+const CARDS = path.join(__dirname, "cards");
+const fp = (f) => (path.isAbsolute(f) ? f : fig(f));
+const dims = (f) => { const b = fs.readFileSync(fp(f)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+// 在 w×h 的框里按原比例放图（contain），返回实际位置
+function fit(s, f, x, y, w, h, o = {}) {
+  const [iw, ih] = dims(f); let ww = w, hh = w * ih / iw;
+  if (hh > h) { hh = h; ww = h * iw / ih; }
+  const xx = x + (w - ww) / 2, yy = o.top ? y : y + (h - hh) / 2;
+  img(s, fp(f), xx, yy, ww, hh);
+  return { x: xx, y: yy, w: ww, h: hh };
+}
 // 截图：卡片裱框，截图按原比例放进去
 function shot(s, f, x, y, w, cap, o = {}) {
-  const b = fs.readFileSync(fig(f)); const iw = b.readUInt32BE(16), ih = b.readUInt32BE(20);
+  const [iw, ih] = dims(f);
   const pad = 0.1, ww = w - 2 * pad; let hh = ww * ih / iw;
   if (o.maxH && hh > o.maxH) hh = o.maxH;
   const h = hh + 2 * pad + (cap ? 0.36 : 0);
   card(s, x, y, w, h, { r: 0.1, bd: o.bd });
-  img(s, fig(f), x + pad, y + pad, ww, hh, { sizing: { type: "cover", w: ww, h: hh } });
+  fit(s, f, x + pad, y + pad, ww, hh);
   if (o.tag) {
     const tw = 0.3 + o.tag.length * 0.13;
     s.addShape(p.shapes.ROUNDED_RECTANGLE, { x: x + 0.22, y: y + 0.22, w: tw, h: 0.3, rectRadius: 0.15, fill: { color: o.tagColor || K.accd }, line: { type: "none" } });
@@ -92,6 +108,14 @@ function shot(s, f, x, y, w, cap, o = {}) {
   }
   if (cap) T(s, cap, { x: x + 0.15, y: y + pad + hh + 0.06, w: w - 0.3, h: 0.28, fontSize: 9.5, color: K.sub, align: "center", valign: "middle" });
   return h;
+}
+// 半页大截图：固定大小的卡片，标题 + 截图（原比例居中）+ 一句说明
+function panel(s, f, x, y, w, h, icon, title, cap, pill) {
+  card(s, x, y, w, h, { r: 0.12 });
+  cardHead(s, x, y, w, icon, title, pill);
+  const capH = cap ? 0.5 : 0;
+  fit(s, f, x + 0.2, y + 0.7, w - 0.4, h - 0.85 - capH);
+  if (cap) T(s, cap, { x: x + 0.25, y: y + h - 0.12 - capH, w: w - 0.5, h: capH, fontSize: 11, color: K.sub, valign: "middle", align: "center" });
 }
 // 结论条
 function takeaway(s, x, y, w, h, text, label = "结论", color = K.acc) {
@@ -136,7 +160,7 @@ function hbars(s, data, x, y0, maxW, rh, gap, o = {}) {
 const NOTES = [];
 // 讲稿统一放在 notes.json（按页顺序，约 12 分钟）；缺省时用页内默认文字
 const NOTE_TXT = JSON.parse(fs.readFileSync(path.join(__dirname, "notes.json"), "utf-8")).map((t) => t.replace("{NCOMMIT}", NCOMMIT));
-const speaker = (i) => (i <= 8 ? "游泓柯" : "罗祺骞"); // 第 1–8 页游泓柯讲，第 9–20 页罗祺骞讲
+const speaker = (i) => (i <= 9 ? "游泓柯" : "罗祺骞"); // 第 1–9 页（项目起点、探索过程）游泓柯讲，其余罗祺骞讲
 const note = (s, t) => { t = NOTE_TXT[pageNo - 1] || t; s.addNotes(`【${speaker(pageNo)}】` + t); NOTES.push(t); };
 
 // ================= 1 封面 =================
@@ -156,7 +180,7 @@ T(s, "从一个 GitHub 开源半成品出发，做成可在任何店铺订单表
   T(s, t, { x: 0.8 + i * 2.25, y: 5.65, w: 2.1, h: 0.48, fontSize: 11.5, align: "center", valign: "middle" });
 });
 T(s, "github.com/kaikkkkkktfufif/ecommerce-rfm-churn", { x: 0.8, y: 6.4, w: 6, h: 0.3, fontSize: 11, color: K.cy2, fontFace: NUM });
-shot(s, "13_网页版第三版_运营看板.png", 7.2, 1.55, 5.6, "本机运行的电商运营助手（第三版界面）· 英国 UCI 示例");
+shot(s, path.join(CARDS, "dash.png"), 7.2, 1.55, 5.6, "本机运行的电商运营助手（第三版界面）· 英国 UCI 示例");
 [["5 个", "真实数据集", K.acc2], ["0.862", "流失模型 AUC", K.cy2], ["3,179 万", "行压力测试", K.rose2]].forEach(([n, l, c], i) => {
   const x = 7.2 + i * 1.9; card(s, x, 5.55, 1.8, 0.95);
   T(s, n, { x: x + 0.2, y: 5.68, w: 1.5, h: 0.42, fontFace: NUMS, fontSize: 18, color: c });
@@ -204,55 +228,78 @@ T(s, "我们的项目", { x: 9.75, y: 2.62, w: 2.9, h: 0.3, fontSize: 10, color:
 });
 note(s, "我们的起点是 GitHub 上一个开源半成品，作者 alifialistu，只有一个 notebook，用旧版 UCI 数据做 RFM 加 K-Means。它没有流失预测、没有时间维度，分群也有问题：99.7% 的客户落在同一档。右边是我们在七个方面做的扩展。");
 
-// ================= 4 研究问题与老师意见 =================
-s = slide(1, "探索从三个运营痛点出发，中期老师的三点意见决定了扩展方向", "痛点 → 研究问题 → 方法；老师意见 → 我们的调整", "中期答辩方案；老师反馈（录音 2026-10-16）");
-card(s, 0.6, 2.0, 6.0, 4.95); cardHead(s, 0.6, 2.0, 6.0, "LuTarget", "三个痛点 → 三个研究问题");
-[["LuUsers", "营销资源平均分配", "客户由哪些群体构成？", "RFM + K-Means 分群", K.acc],
- ["LuTriangleAlert", "客户走了才发现", "哪些客户可能流失？", "随机森林 / XGBoost", K.rose],
- ["LuCalendar", "备货靠经验", "销售何时出现高峰？", "季节分解 + Holt-Winters", K.cy]].forEach(([icn, pain, q, m, c], i) => {
-  const y = 2.68 + i * 1.38;
-  card(s, 0.82, y, 5.56, 1.22, { fill: K.card2, edge: false });
-  s.addShape(p.shapes.RECTANGLE, { x: 0.83, y: y + 0.2, w: 0.05, h: 0.82, fill: { color: c }, line: { type: "none" } });
-  iconBox(s, 1.05, y + 0.18, icn, 0.42);
-  T(s, "痛点：" + pain, { x: 1.62, y: y + 0.14, w: 4.6, h: 0.3, fontSize: 10, color: K.sub });
-  T(s, q, { x: 1.62, y: y + 0.44, w: 4.6, h: 0.4, fontSize: 15, bold: true });
-  T(s, "方法：" + m, { x: 1.62, y: y + 0.84, w: 4.6, h: 0.3, fontSize: 10, color: K.acc2 });
+// ================= 4 研究问题与老师意见（图标流程，少文字） =================
+s = slide(1, "出发点：三个运营痛点 + 中期老师的三点意见", null, "中期答辩方案；老师反馈（录音 2026-10-16）");
+T(s, [{ text: "痛点", options: { color: K.fg, bold: true } }, { text: "  →  研究问题  →  方法", options: { color: K.sub } }], { x: 0.6, y: 1.55, w: 6, h: 0.3, fontSize: 11 });
+[["LuUsers", "6EE7B7", "营销平均撒网", "客户分哪几类？", "RFM + K-Means 分群", K.acc, K.acc2],
+ ["LuTriangleAlert", "FDA4AF", "客户走了才发现", "谁可能流失？", "随机森林 / XGBoost", K.rose, K.rose2],
+ ["LuPackage", "67E8F9", "备货靠经验", "什么时候卖得多？", "季节分解 + Holt-Winters", K.cy, K.cy2]].forEach(([n, hex, pain, q, m, c, cl], i) => {
+  const x = 0.6 + i * 4.12, w = 3.95, y = 1.95, h = 2.5;
+  card(s, x, y, w, h, { top: c });
+  s.addShape(p.shapes.OVAL, { x: x + 0.28, y: y + 0.3, w: 0.92, h: 0.92, fill: { color: K.card2 }, line: { color: c, width: 1.25 } });
+  img(s, big(n, hex), x + 0.47, y + 0.49, 0.54, 0.54);
+  T(s, "痛点", { x: x + 1.42, y: y + 0.34, w: 2.3, h: 0.28, fontSize: 9.5, color: K.dim });
+  T(s, pain, { x: x + 1.42, y: y + 0.62, w: 2.4, h: 0.5, fontSize: 17, bold: true });
+  img(s, big("LuArrowDown", "4F7562"), x + w / 2 - 0.12, y + 1.3, 0.24, 0.24);
+  T(s, q, { x: x + 0.2, y: y + 1.5, w: w - 0.4, h: 0.4, fontSize: 15, bold: true, color: cl, align: "center", valign: "middle" });
+  s.addShape(p.shapes.ROUNDED_RECTANGLE, { x: x + 0.45, y: y + 1.97, w: w - 0.9, h: 0.36, rectRadius: 0.18, fill: { color: K.card2 }, line: { color: K.bd2, width: 0.6 } });
+  T(s, m, { x: x + 0.45, y: y + 1.97, w: w - 0.9, h: 0.36, fontSize: 10.5, color: K.fg, align: "center", valign: "middle" });
 });
-card(s, 6.8, 2.0, 6.0, 4.95); cardHead(s, 6.8, 2.0, 6.0, "LuLightbulb", "中期老师意见 → 我们的调整", "期末回应");
-[["数据集太单一", "加巴西 Olist；英德法澳四国对比；再找 3 家外部店铺验证"],
- ["别只用常用模型和特征", "RFM 之外新增 7 个行为特征；以开源项目为基线对比"],
- ["加时间维度和时序模型", "季节分解、黑五 / 旺季效应、Holt-Winters 与 SARIMA、备货预警回测"]].forEach(([a, b], i) => {
-  const y = 2.68 + i * 1.38;
-  card(s, 7.02, y, 5.56, 1.22, { fill: K.card2, edge: false });
-  T(s, String(i + 1).padStart(2, "0"), { x: 7.22, y: y + 0.18, w: 0.6, h: 0.5, fontFace: NUML, fontSize: 24, color: K.acc2 });
-  T(s, a, { x: 7.9, y: y + 0.16, w: 4.5, h: 0.36, fontSize: 13.5, bold: true });
-  T(s, b, { x: 7.9, y: y + 0.54, w: 4.5, h: 0.6, fontSize: 10.5, color: K.sub });
+// 老师意见 → 我们的回应（数字说话）
+card(s, 0.6, 4.65, 2.55, 2.3, { glow: true });
+s.addShape(p.shapes.OVAL, { x: 1.38, y: 4.9, w: 1.0, h: 1.0, fill: { color: K.card2 }, line: { color: K.acc2, width: 1.25 } });
+img(s, big("LuGraduationCap", "A3E635"), 1.58, 5.1, 0.6, 0.6);
+T(s, "中期老师意见", { x: 0.6, y: 6.05, w: 2.55, h: 0.36, fontSize: 14, bold: true, align: "center" });
+T(s, "三点 → 期末逐条回应", { x: 0.6, y: 6.42, w: 2.55, h: 0.3, fontSize: 9.5, color: K.sub, align: "center" });
+[["数据集太单一", "5 个", "真实数据集 · 英德法澳四国对比"],
+ ["别只用常用模型与特征", "+7 个", "行为特征 · 以开源项目为基线对比"],
+ ["要加时间维度和时序模型", "45 次", "备货预警回测 · Holt-Winters / SARIMA"]].forEach(([qt, v, d], i) => {
+  const x = 3.3 + i * 3.2, w = 3.05, y = 4.65;
+  card(s, x, y, w, 2.3);
+  img(s, big("LuQuote", "FDA4AF"), x + 0.22, y + 0.24, 0.28, 0.28);
+  T(s, qt, { x: x + 0.6, y: y + 0.2, w: w - 0.75, h: 0.36, fontSize: 12, bold: true, color: K.rose2, valign: "middle" });
+  s.addShape(p.shapes.LINE, { x: x + 0.22, y: y + 0.72, w: w - 0.44, h: 0, line: { color: K.bd, width: 0.75, dashType: "dash" } });
+  img(s, big("LuCircleCheck", "A3E635"), x + 0.22, y + 0.98, 0.3, 0.3);
+  T(s, v, { x: x + 0.62, y: y + 0.86, w: w - 0.8, h: 0.6, fontFace: NUML, fontSize: 28, color: K.acc2, valign: "middle" });
+  T(s, d, { x: x + 0.22, y: y + 1.55, w: w - 0.4, h: 0.55, fontSize: 10, color: K.sub });
 });
-note(s, "研究从三个运营痛点出发：营销资源平均分配、客户走了才发现、备货靠经验，对应分群、流失预测和时间规律三个问题。中期答辩后老师提了三点意见：数据集太单一、别只用常用模型、加时间维度。右边是我们的调整。");
+note(s, "");
 
-// ================= 5 探索①：数据 =================
-s = slide(1, "探索①　数据：主数据用英国 UCI，再用四个真实数据集做对比、验证和压力测试", "5 个真实公开数据集，分别承担主分析、外部验证、规模测试三种角色", "docs/数据说明.md；outputs/tables/hm_scale_test.json");
-[["主分析", "英国 UCI 礼品批发", "2009–2011 · 106.7 万行 → 清洗后 77.3 万行 · 5,860 客户", K.acc, "LuDatabase"],
- ["主分析", "巴西 Olist 电商平台", "2016–2018 · 96,478 订单 · 93,358 用户", K.acc, "LuGlobe"],
- ["外部验证", "美国 CDNOW 唱片网店", "1997–1998 · 23,502 客户", K.cy, "LuStore"],
- ["外部验证", "台湾 Ta Feng 超市", "2000–2001 · 32,266 客户（含年龄段）", K.cy, "LuStore"],
- ["规模测试", "H&M 服装零售", `2018–2020 · ${fmtN(HM.rows)} 行 · ${fmtN(HM.customers)} 客户`, K.rose, "LuCpu"]].forEach(([role, n, d, c, icn], i) => {
-  const y = 2.0 + i * 0.86;
-  card(s, 0.6, y, 7.2, 0.74, { edge: false });
-  s.addShape(p.shapes.RECTANGLE, { x: 0.61, y: y + 0.14, w: 0.05, h: 0.46, fill: { color: c }, line: { type: "none" } });
-  iconBox(s, 0.85, y + 0.17, icn, 0.4);
-  const tw = 0.95;
-  s.addShape(p.shapes.ROUNDED_RECTANGLE, { x: 1.42, y: y + 0.22, w: tw, h: 0.3, rectRadius: 0.15, fill: { color: K.card2 }, line: { color: c, width: 0.75 } });
-  T(s, role, { x: 1.42, y: y + 0.22, w: tw, h: 0.3, fontSize: 9, color: c === K.acc ? K.acc2 : c === K.cy ? K.cy2 : K.rose2, align: "center", valign: "middle" });
-  T(s, n, { x: 2.55, y: y + 0.08, w: 5.1, h: 0.32, fontSize: 12.5, bold: true, valign: "middle" });
-  T(s, d, { x: 2.55, y: y + 0.4, w: 5.1, h: 0.28, fontSize: 9.5, color: K.sub, valign: "middle" });
+// ================= 5 探索①：数据（时间跨度 + 客户规模） =================
+s = slide(1, "探索①　数据：5 个真实公开数据集，分别承担主分析、外部验证和规模测试", null, "docs/数据说明.md；outputs/tables/hm_scale_test.json");
+card(s, 0.6, 1.95, 7.55, 5.0); cardHead(s, 0.6, 1.95, 7.55, "LuCalendar", "各数据集的时间跨度", "1997–2020");
+const GX0 = 3.05, GX1 = 6.85, Y0 = 1996, Y1 = 2021, gx = (yr) => GX0 + (yr - Y0) / (Y1 - Y0) * (GX1 - GX0);
+[2000, 2005, 2010, 2015, 2020].forEach((yr) => {
+  s.addShape(p.shapes.LINE, { x: gx(yr), y: 2.7, w: 0, h: 3.55, line: { color: K.bd, width: 0.5, dashType: "dash" } });
+  T(s, String(yr), { x: gx(yr) - 0.4, y: 6.3, w: 0.8, h: 0.26, fontFace: NUMS, fontSize: 9.5, color: K.dim, align: "center" });
 });
-card(s, 8.05, 2.0, 4.75, 4.95); cardHead(s, 8.05, 2.0, 4.75, "LuLock", "为什么没有中国大陆数据", "评估后未采用");
-img(s, fig("08_天池点下载后.png"), 8.27, 2.65, 4.31, 4.31 * 900 / 1400, { sizing: { type: "cover", w: 4.31, h: 4.31 * 900 / 1400 } });
-T(s, [{ text: "阿里天池：", options: { bold: true, color: K.rose2 } }, { text: "下载需登录并完成学生认证；且只有点击、购买行为，没有金额，算不出 M。", options: { breakLine: true } },
-  { text: "来源不明的“中国电商数据”：", options: { bold: true, color: K.rose2 } }, { text: "各商品、渠道订单数几乎相等，双十一没有峰值，判定为程序生成。" }],
-  { x: 8.27, y: 5.5, w: 4.35, h: 1.4, fontSize: 10.5, paraSpaceAfter: 4 });
-note(s, "数据方面，主分析用英国 UCI 礼品批发店，巴西 Olist 做跨平台对比，美国 CDNOW 和台湾大丰做外部验证，H&M 三千多万行做压力测试。我们也找过中国大陆的数据：天池需要登录和学生认证，而且没有金额；另一份来源不明的数据经检验是程序生成的，所以都没用。");
+const ROLE = { 主分析: [K.acc, K.acc2], 外部验证: [K.cy, K.cy2], 规模测试: [K.rose, K.rose2] };
+[["美国 CDNOW", "唱片网店", "外部验证", 1997.0, 1998.5, "1997–1998"],
+ ["台湾 Ta Feng", "超市", "外部验证", 2000.85, 2001.15, "2000–2001"],
+ ["英国 UCI", "礼品批发", "主分析", 2009.92, 2011.95, "2009–2011"],
+ ["巴西 Olist", "电商平台", "主分析", 2016.7, 2018.75, "2016–2018"],
+ ["H&M", "服装零售", "规模测试", 2018.7, 2020.7, "2018–2020"]].forEach(([n, kind, role, a, b, lab], i) => {
+  const y = 2.78 + i * 0.7, [c, cl] = ROLE[role];
+  T(s, n, { x: 0.85, y, w: 2.1, h: 0.3, fontSize: 12, bold: true });
+  T(s, [{ text: role, options: { color: cl } }, { text: " · " + kind, options: { color: K.dim } }], { x: 0.85, y: y + 0.3, w: 2.2, h: 0.26, fontSize: 9 });
+  const x = gx(a), w = Math.max(gx(b) - x, 0.12);
+  s.addShape(p.shapes.ROUNDED_RECTANGLE, { x, y: y + 0.12, w, h: 0.32, rectRadius: 0.08, fill: { color: c }, line: { type: "none" } });
+  T(s, lab, { x: x + w + 0.08, y: y + 0.12, w: 1.1, h: 0.32, fontFace: NUMS, fontSize: 9.5, color: K.sub, valign: "middle" });
+});
+Object.entries(ROLE).forEach(([r, [c]], i) => {
+  const x = 0.85 + i * 1.6;
+  s.addShape(p.shapes.ROUNDED_RECTANGLE, { x, y: 6.62, w: 0.26, h: 0.14, rectRadius: 0.07, fill: { color: c }, line: { type: "none" } });
+  T(s, r, { x: x + 0.34, y: 6.55, w: 1.2, h: 0.28, fontSize: 9.5, color: K.sub, valign: "middle" });
+});
+card(s, 8.35, 1.95, 4.45, 5.0); cardHead(s, 8.35, 1.95, 4.45, "LuUsers", "客户数（对数刻度）", "实测");
+s.addChart(p.charts.BAR, [{ name: "客户数", labels: ["英国 UCI", "巴西 Olist", "美国 CDNOW", "台湾 Ta Feng", "H&M"], values: [5860, 93358, 23502, 32266, HM.customers] }], { valAxisMaxVal: 20000000, valAxisMinVal: 1000,
+  x: 8.45, y: 2.6, w: 4.25, h: 3.45, barDir: "bar", barGapWidthPct: 45, catAxisOrientation: "maxMin",
+  chartColors: [K.acc, K.acc, K.cy, K.cy, K.rose], valAxisLogScaleBase: 10, valAxisHidden: true, valGridLine: { style: "none" }, catGridLine: { style: "none" },
+  catAxisLabelColor: K.sub, catAxisLabelFontSize: 10, catAxisLabelFontFace: YH, catAxisLineShow: false,
+  showValue: true, dataLabelPosition: "outEnd", dataLabelColor: K.fg, dataLabelFontSize: 10, dataLabelFontFace: "Consolas", dataLabelFormatCode: "#,##0", showLegend: false });
+T(s, [{ text: "英国 UCI：", options: { color: K.acc2, bold: true } }, { text: "106.7 万行 → 清洗后 77.3 万行" , options: { breakLine: true } },
+  { text: "H&M：", options: { color: K.rose2, bold: true } }, { text: `${fmtN(HM.rows)} 行` }], { x: 8.6, y: 6.1, w: 4.1, h: 0.75, fontSize: 10, color: K.fg });
+note(s, "");
 
 // ================= 6 探索②：方法改进 =================
 s = slide(1, "探索②　方法：先修好半成品的分群，再修正数据清洗，结果才可信", "基线：会员等级只看 M · 改进：对数变换 + 三维 K-Means（K=4）", "outputs/tables/02b_基线vs改进.csv；期末报告 3.1 节");
@@ -278,36 +325,89 @@ T(s, [{ text: "① 不取对数：", options: { bold: true } }, { text: "极端�
   { x: 8.32, y: 5.08, w: 4.35, h: 1.8, fontSize: 10.5, paraSpaceAfter: 3 });
 note(s, "方法上，我们先复现半成品：它的会员等级把 99.7% 的客户放在同一档，等于没分。我们修正了不取对数、F 按行数算、肘部法把客户编号当特征三个问题，改成对数变换加三维 K-Means，四个群规模均衡，CH 指数从 1006 提到 4998。另外在时间序列里发现异常峰值，原因是被取消的原订单没删，我们一一抵消了 6091 行，全部结果重算。");
 
-// ================= 7 探索③：迭代时间轴 =================
+// ================= 7 探索③：十轮迭代（四阶段时间轴） =================
 s = slide(1, "探索③　十轮迭代：结果正确 → 方法通用 → 结论可信 → 工具可用", "每一轮都由真实使用中暴露的问题触发", "期末报告 8.4 节（主要迭代与遗留缺陷）；GitHub 提交记录");
-s.addShape(p.shapes.LINE, { x: 0.9, y: 2.55, w: 11.6, h: 0, line: { color: K.bd2, width: 1.5 } });
-img(s, path.join(A, "edge.png"), 0.9, 2.53, 11.6, 0.04);
-[["结果正确", ["① 基线复现与改进", "② 数据清洗修正"], "CH 1,006 → 4,998；71 个数字重新核对一致", K.acc],
- ["方法通用", ["③ 字段自动识别、格式兼容", "④ 外部店铺验证"], "13 项格式测试通过；CDNOW、Ta Feng 无需改代码", K.cy],
- ["结论可信", ["⑤ A/B 检验工具与 A/A 验证"], "两组都不干预时 p = 0.236，没有误报", K.amber],
- ["工具可用", ["⑥ 桌面版　⑦ 网页版", "⑧ 千万级数据优化", "⑨ 看板加入模型分析", "⑩ 第三版暗色仪表盘界面"], "3,179 万行约 6 分钟；看板给出结论依据", K.rose]].forEach(([t, items, eff, c], i) => {
-  const x = 0.6 + i * 3.08, w = 2.92;
-  img(s, path.join(A, "dot.png"), x + 0.2, 2.37, 0.36, 0.36);
-  s.addShape(p.shapes.OVAL, { x: x + 0.3, y: 2.47, w: 0.16, h: 0.16, fill: { color: c }, line: { type: "none" } });
-  T(s, `阶段 ${i + 1}`, { x: x + 0.62, y: 2.38, w: 1.5, h: 0.34, fontSize: 10, color: K.dim, valign: "middle" });
-  card(s, x, 2.95, w, 4.0, { top: c, glow: i === 3 });
-  T(s, t, { x: x + 0.22, y: 3.15, w: w - 0.4, h: 0.42, fontSize: 16, bold: true });
-  T(s, items.map((it, k) => ({ text: it, options: { breakLine: k < items.length - 1, color: it.startsWith("⑩") ? K.rose2 : K.fg, bold: it.startsWith("⑩") } })),
-    { x: x + 0.22, y: 3.7, w: w - 0.4, h: 1.75, fontSize: 11.5, paraSpaceAfter: 5 });
-  s.addShape(p.shapes.LINE, { x: x + 0.22, y: 5.55, w: w - 0.44, h: 0, line: { color: K.bd, width: 0.75 } });
-  T(s, [{ text: "效果　", options: { bold: true, color: c === K.acc ? K.acc2 : c === K.cy ? K.cy2 : c === K.rose ? K.rose2 : K.amber } }, { text: eff, options: { color: K.sub } }],
-    { x: x + 0.22, y: 5.68, w: w - 0.4, h: 1.15, fontSize: 10.5 });
+const PH = [["结果正确", "LuBadgeCheck", "6EE7B7", K.acc, K.acc2, 2.75, ["基线复现", "清洗修正"], "4,998", "CH 指数（基线 1,006）", "抵消取消单 6,091 行"],
+  ["方法通用", "LuWrench", "67E8F9", K.cy, K.cy2, 2.75, ["字段识别", "外部验证"], "13 项", "格式兼容测试通过", "外部店铺不改代码"],
+  ["结论可信", "LuFlaskConical", "FBBF24", K.amber, K.amber, 2.3, ["A/B 检验"], "p=0.236", "A/A 检验没有误报", "A/B 工具可用"],
+  ["工具可用", "LuRocket", "FDA4AF", K.rose, K.rose2, 4.0, ["桌面版", "网页版", "千万级提速", "模型分析", "第三版界面"], "约 6 分钟", "3,179 万行全流程", "看板给出结论依据"]];
+s.addShape(p.shapes.LINE, { x: 0.75, y: 3.68, w: 11.9, h: 0, line: { color: K.bd2, width: 1.5 } });
+img(s, path.join(A, "edge.png"), 0.75, 3.66, 11.9, 0.04);
+let px = 0.6, nodeNo = 0;
+PH.forEach(([t, icn, hex, c, cl, w, nodes, v, l, d], i) => {
+  // 阶段头
+  card(s, px, 1.95, w, 0.98, { top: c, edge: false });
+  img(s, big(icn, hex), px + 0.22, 2.18, 0.52, 0.52);
+  T(s, `阶段 ${i + 1}`, { x: px + 0.88, y: 2.12, w: w - 1, h: 0.26, fontSize: 9, color: K.dim });
+  T(s, t, { x: px + 0.88, y: 2.36, w: w - 1, h: 0.42, fontSize: 16, bold: true, color: cl });
+  // 节点
+  nodes.forEach((nm, k) => {
+    nodeNo += 1;
+    const cx = px + w * (k + 0.5) / nodes.length, last = nodeNo === 10;
+    if (last) img(s, path.join(A, "dot.png"), cx - 0.5, 3.18, 1.0, 1.0);
+    s.addShape(p.shapes.OVAL, { x: cx - 0.29, y: 3.39, w: 0.58, h: 0.58, fill: { color: last ? c : K.card2 }, line: { color: c, width: 1.5 } });
+    T(s, String(nodeNo), { x: cx - 0.29, y: 3.39, w: 0.58, h: 0.58, fontFace: NUMS, fontSize: 13, bold: true, color: last ? K.ink : cl, align: "center", valign: "middle" });
+    T(s, nm, { x: cx - w / nodes.length / 2, y: 4.08, w: w / nodes.length, h: 0.5, fontSize: 10.5, color: last ? K.fg : K.sub, bold: last, align: "center" });
+  });
+  // 关键效果
+  card(s, px, 4.75, w, 2.2, { glow: i === 3 });
+  T(s, "效果", { x: px + 0.25, y: 4.95, w: 1, h: 0.26, fontSize: 9, color: K.dim });
+  T(s, v, { x: px + 0.22, y: 5.22, w: w - 0.3, h: 0.66, fontFace: NUML, fontSize: v.length > 6 ? 24 : 28, color: cl, valign: "middle" });
+  T(s, l, { x: px + 0.25, y: 5.92, w: w - 0.4, h: 0.32, fontSize: 11, color: K.fg });
+  T(s, d, { x: px + 0.25, y: 6.27, w: w - 0.4, h: 0.3, fontSize: 9.5, color: K.sub });
+  px += w + 0.13;
 });
-note(s, "整个项目经过十轮迭代，分四个阶段：先保证结果正确，再让方法能用于任何店铺，然后让结论可以检验，最后把工具做得好用。第十轮就是这次的第三版界面，改成暗色仪表盘风格，功能不变。");
+note(s, "");
+
+// ================= 8 分工与统筹 =================
+s = slide(1, "分工与统筹：两条主线并行，七天计划 + 三天缓冲，每天提交同步", `${NCOMMIT} 次提交 · 每完成一天：汇报 → 提交 GitHub → 再继续`, "CLAUDE.md 第 6 节七天计划；GitHub 提交记录（git log）");
+const OWN = { 两人: [K.amber, K.amber], 罗祺骞: [K.acc, K.acc2], 游泓柯: [K.cy, K.cy2] };
+card(s, 0.6, 1.95, 12.2, 2.05); cardHead(s, 0.6, 1.95, 12.2, "LuCalendar", "七天计划 + 缓冲日");
+Object.entries(OWN).forEach(([o, [c]], i) => {
+  const x = 9.3 + i * 1.15;
+  s.addShape(p.shapes.OVAL, { x, y: 2.24, w: 0.16, h: 0.16, fill: { color: c }, line: { type: "none" } });
+  T(s, o, { x: x + 0.22, y: 2.17, w: 0.9, h: 0.3, fontSize: 9.5, color: K.sub, valign: "middle" });
+});
+const PLAN = [["Day 1", "11/25", "环境 · 数据清洗", "两人"], ["Day 2", "11/26", "RFM + K-Means", "罗祺骞"], ["Day 3", "11/27", "跨平台对比", "罗祺骞"], ["Day 4", "11/28", "流失预测模型", "游泓柯"],
+  ["Day 5", "11/29", "时间序列", "游泓柯"], ["Day 6", "11/30", "整合 · 写报告", "两人"], ["Day 7", "12/1", "检查定稿", "两人"], ["缓冲", "12/2–4", "工具 · 扩展 · 提交", "两人"]];
+s.addShape(p.shapes.LINE, { x: 1.2, y: 3.13, w: 11.0, h: 0, line: { color: K.bd2, width: 1.25 } });
+PLAN.forEach(([d, dt, t, o], i) => {
+  const cx = 1.35 + i * 1.53, [c, cl] = OWN[o];
+  T(s, [{ text: d, options: { color: K.fg, bold: true } }, { text: "  " + dt, options: { color: K.dim } }], { x: cx - 0.75, y: 2.66, w: 1.5, h: 0.3, fontFace: NUMS, fontSize: 10, align: "center" });
+  s.addShape(p.shapes.OVAL, { x: cx - 0.11, y: 3.02, w: 0.22, h: 0.22, fill: { color: c }, line: { color: K.bg, width: 1.5 } });
+  T(s, t, { x: cx - 0.76, y: 3.32, w: 1.52, h: 0.55, fontSize: 10.5, color: cl, align: "center" });
+});
+[["罗祺骞", "分群主线", "6EE7B7", K.acc, K.acc2, ["数据预处理", "RFM 指标", "K-Means 调参", "跨平台对比"]],
+ ["游泓柯", "预测主线", "67E8F9", K.cy, K.cy2, ["特征工程", "流失模型", "时间序列", "可视化与策略"]]].forEach(([n, r, hex, c, cl, chips], i) => {
+  const x = 0.6 + i * 4.1, y = 4.15, w = 3.95;
+  card(s, x, y, w, 2.8, { top: c });
+  s.addShape(p.shapes.OVAL, { x: x + 0.28, y: y + 0.3, w: 0.9, h: 0.9, fill: { color: K.card2 }, line: { color: c, width: 1.25 } });
+  img(s, big("LuUserRound", hex), x + 0.46, y + 0.48, 0.54, 0.54);
+  T(s, n, { x: x + 1.4, y: y + 0.32, w: 2.4, h: 0.45, fontSize: 19, bold: true });
+  T(s, r, { x: x + 1.4, y: y + 0.8, w: 2.4, h: 0.32, fontSize: 11.5, color: cl });
+  chips.forEach((t, k) => {
+    const cx = x + 0.28 + (k % 2) * 1.73, cy = y + 1.45 + Math.floor(k / 2) * 0.58;
+    s.addShape(p.shapes.ROUNDED_RECTANGLE, { x: cx, y: cy, w: 1.6, h: 0.44, rectRadius: 0.1, fill: { color: K.card2 }, line: { color: K.bd2, width: 0.6 } });
+    T(s, t, { x: cx, y: cy, w: 1.6, h: 0.44, fontSize: 10.5, align: "center", valign: "middle" });
+  });
+});
+const CM = {}; execSync("git log --format=%ad --date=short", { cwd: ROOT, encoding: "utf-8" }).trim().split("\n").forEach((d) => (CM[d] = (CM[d] || 0) + 1));
+const CMD = Object.keys(CM).sort();
+card(s, 8.8, 4.15, 4.0, 2.8); cardHead(s, 8.8, 4.15, 4.0, "LuGithub", "每日 GitHub 提交", `${NCOMMIT} 次`);
+s.addChart(p.charts.BAR, [{ name: "提交", labels: CMD.map((d) => `${+d.slice(5, 7)}/${+d.slice(8)}`), values: CMD.map((d) => CM[d]) }], {
+  x: 8.9, y: 4.75, w: 3.8, h: 2.1, barDir: "col", barGapWidthPct: 40, chartColors: [K.acc2], valAxisHidden: true, valGridLine: { style: "none" }, catGridLine: { style: "none" },
+  catAxisLabelColor: K.sub, catAxisLabelFontSize: 8, catAxisLabelFontFace: "Consolas", catAxisLineShow: false,
+  showValue: true, dataLabelPosition: "outEnd", dataLabelColor: K.fg, dataLabelFontSize: 8, dataLabelFontFace: "Consolas", showLegend: false });
+note(s, "");
 
 // ================= 8 探索④：界面演进 =================
 s = slide(1, "探索④　界面三个版本：从桌面窗口，到网页看板，再到暗色仪表盘", "同一套分析，越来越容易被运营人员使用和看懂", "本机运行截图；期末报告 8.4 节");
 [["06_运营报表工具_双击版.png", "第一版", "桌面窗口：能用，但布局拥挤，结果只能看 Excel", "3F5F50"],
  ["07_网页版_运营看板.png", "第二版", "网页看板：拖入订单表，三步得到交互式看板", "0E7490"],
- ["13_网页版第三版_运营看板.png", "第三版", "暗色仪表盘：功能不变，重点数字与图表更醒目", K.acc]].forEach(([f, tag, d, c], i) => {
+ [path.join(CARDS, "dash.png"), "第三版", "暗色仪表盘：功能不变，重点数字与图表更醒目", K.acc]].forEach(([f, tag, d, c], i) => {
   const x = 0.6 + i * 4.12, w = 3.95;
   card(s, x, 2.0, w, 4.95, { glow: i === 2, bd: i === 2 ? K.acc : K.bd });
-  img(s, fig(f), x + 0.15, 2.15, w - 0.3, 3.55, { sizing: { type: "cover", w: w - 0.3, h: 3.55 } });
+  fit(s, f, x + 0.15, 2.15, w - 0.3, 3.55);
   const tw = 0.95;
   s.addShape(p.shapes.ROUNDED_RECTANGLE, { x: x + 0.3, y: 2.3, w: tw, h: 0.32, rectRadius: 0.16, fill: { color: c }, line: { type: "none" } });
   T(s, tag, { x: x + 0.3, y: 2.3, w: tw, h: 0.32, fontSize: 10, bold: true, color: c === K.acc ? K.ink : "FFFFFF", align: "center", valign: "middle" });
@@ -388,44 +488,77 @@ T(s, [{ text: "怎么理解 AUC：", options: { bold: true, color: K.acc2, break
   { x: 9.27, y: 5.18, w: 3.35, h: 1.7, fontSize: 10, color: K.sub, paraSpaceAfter: 4 });
 note(s, "第三，流失预测。随机森林加上我们新增的 7 个行为特征，AUC 0.862；模型评分最高的 20% 客户里，94.9% 真的在 90 天内流失。最重要的信号是我们新加的复购率，而不只是多久没来。这是离线测试，不等于真实挽回效果。");
 
-// ================= 12 成果④：时间规律 =================
-s = slide(2, "成果④　英国旺季在 9–11 月（批发商提前进货），巴西由黑色星期五驱动", "英国 UCI 月销售额（千英镑）：绿线 2011 年，虚线 2010 年同月", "data/cleaned/uci_clean.csv；outputs/tables/05_节日效应.csv（营业日日均）");
-card(s, 0.6, 2.0, 8.9, 4.95); cardHead(s, 0.6, 2.0, 8.9, "LuChartSpline", "月销售额趋势（千英镑）", "2011 vs 2010");
-img(s, path.join(A, "area.png"), 0.75, 2.75, 8.6, 3.9, { sizing: { type: "contain", w: 8.6, h: 3.9 } });
-[["2011 年", K.acc2, false], ["2010 年同月", K.sub, true]].forEach(([t, c, dash], i) => {
-  const x = 3.9 + i * 1.3; s.addShape(p.shapes.LINE, { x, y: 2.43, w: 0.3, h: 0, line: { color: c, width: 2, dashType: dash ? "dash" : "solid" } });
-  T(s, t, { x: x + 0.38, y: 2.29, w: 1.3, h: 0.3, fontSize: 9.5, color: K.sub });
+// ================= 12 成果④：时间规律（原生图表） =================
+const csv = (f) => { const [h, ...rows] = fs.readFileSync(path.join(ROOT, "outputs", "tables", f), "utf-8").replace(String.fromCharCode(0xfeff), "").trim().split(String.fromCharCode(10)).map((l) => l.trim()).map((l) => (l.match(/("[^"]*"|[^,]*)(,|$)/g) || []).filter((c, k, a) => k < a.length - 1 || c !== "").map((c) => c.replace(/,$/, "").replace(/^"|"$/g, "")));
+  return rows.map((r) => Object.fromEntries(h.map((k, i) => [k, r[i]]))); };
+const HOL = csv("05_节日效应.csv"), hol = (ev) => +HOL.find((r) => r["事件"] === ev)["比前 30 天高%"];
+s = slide(2, "成果④　英国旺季在 9–11 月（批发商提前进货），巴西由黑色星期五驱动", "英国 UCI 月销售额 · 节日期间营业日日均与前 30 天对比", "data/cleaned/uci_clean.csv（assets.py 汇总）；outputs/tables/05_节日效应.csv");
+card(s, 0.6, 1.95, 7.1, 5.0); cardHead(s, 0.6, 1.95, 7.1, "LuChartColumn", "英国 UCI 月销售额（千英镑）", "2010 vs 2011");
+const MON = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月"];
+const V10 = [540, 494, 671, 584, 584, 616, 577, 580, 798, 1003, 1151], V11 = [463, 443, 587, 455, 667, 651, 592, 635, 940, 1002, 1142]; // assets.py 由 uci_clean.csv 汇总
+s.addShape(p.shapes.ROUNDED_RECTANGLE, { x: 5.68, y: 2.72, w: 1.85, h: 3.5, rectRadius: 0.08, fill: { color: K.acc, transparency: 90 }, line: { color: K.acc, width: 0.5, dashType: "dash" } });
+T(s, "旺季 9–11 月", { x: 5.68, y: 2.75, w: 1.85, h: 0.3, fontSize: 10, bold: true, color: K.acc2, align: "center" });
+s.addChart(p.charts.BAR, [{ name: "2010 年", labels: MON, values: V10 }, { name: "2011 年", labels: MON, values: V11 }], {
+  x: 0.7, y: 2.6, w: 6.9, h: 4.25, barDir: "col", barGapWidthPct: 35, barOverlapPct: -5, chartColors: ["2B5D47", K.acc2],
+  valAxisMinVal: 0, valAxisMaxVal: 1300, valAxisMajorUnit: 300, valAxisLabelColor: K.dim, valAxisLabelFontSize: 9, valAxisLabelFontFace: "Consolas", valAxisLineShow: false,
+  valGridLine: { color: "1C3326", size: 0.5 }, catGridLine: { style: "none" }, catAxisLabelColor: K.sub, catAxisLabelFontSize: 10, catAxisLabelFontFace: YH, catAxisLineShow: false,
+  showLegend: true, legendPos: "b", legendColor: K.sub, legendFontSize: 10, legendFontFace: YH });
+card(s, 7.9, 1.95, 4.9, 3.35); cardHead(s, 7.9, 1.95, 4.9, "LuCalendar", "英国：节日期间比前 30 天", "营业日日均");
+const HE = [["旺季 2010", hol("9–11 月旺季 2010")], ["旺季 2011", hol("9–11 月旺季 2011")], ["黑五 2010", hol("黑五当天 2010")], ["黑五 2011", hol("黑五当天 2011")], ["圣诞前两周 2010", hol("圣诞前两周 2010")]];
+s.addChart(p.charts.BAR, [{ name: "比前 30 天", labels: HE.map((r) => r[0]), values: HE.map((r) => +r[1].toFixed(1)) }], {
+  x: 8.0, y: 2.55, w: 4.7, h: 2.7, barDir: "bar", barGapWidthPct: 40, catAxisOrientation: "maxMin", chartColors: HE.map((r) => (r[1] > 0 ? K.acc2 : K.rose)),
+  valAxisHidden: true, valAxisMinVal: -80, valAxisMaxVal: 110, valGridLine: { style: "none" }, catGridLine: { style: "none" }, catAxisLabelPos: "low",
+  catAxisLabelColor: K.sub, catAxisLabelFontSize: 10, catAxisLabelFontFace: YH, catAxisLineShow: false,
+  showValue: true, dataLabelPosition: "outEnd", dataLabelColor: K.fg, dataLabelFontSize: 10, dataLabelFontFace: "Consolas", dataLabelFormatCode: '+0.0"%";-0.0"%"', showLegend: false });
+const BR = hol("黑五当天 2017");
+[["巴西黑五当天", `${(1 + BR / 100).toFixed(1)} 倍`, "前 30 天日均的倍数（2017）", K.cy2, "LuSparkles", true], ["英国黑五当天", `${hol("黑五当天 2011").toFixed(1).replace("-", "−")}%`, "批发客户已提前进货（2011）", K.rose2, "LuTriangleAlert", false]].forEach(([l, v, d, c, icn, g], i) => {
+  const x = 7.9 + i * 2.5, w = 2.4; card(s, x, 5.45, w, 1.5, { glow: g });
+  T(s, l, { x: x + 0.22, y: 5.6, w: w - 0.3, h: 0.28, fontSize: 10, color: K.sub });
+  T(s, v, { x: x + 0.2, y: 5.9, w: w - 0.3, h: 0.55, fontFace: NUML, fontSize: 26, color: c, valign: "middle" });
+  T(s, d, { x: x + 0.22, y: 6.5, w: w - 0.3, h: 0.3, fontSize: 9, color: K.dim });
 });
-[["LuTrendingUp", "9–11 月旺季 · 英国 2010", "+72.1%", "比前 30 天日均", K.up],
- ["LuCalendar", "黑五当天 · 英国 2011", "−40.3%", "批发客户已提前进货", K.rose],
- ["LuSparkles", "黑五当天 · 巴西 2017", "6.4 倍", "当天 ÷ 前 30 天日均", K.cy2]].forEach(([icn, l, v, sub, c], i) => {
-  const y = 2.0 + i * 1.68; card(s, 9.7, y, 3.1, 1.52, { glow: i === 2 });
-  iconBox(s, 9.92, y + 0.22, icn);
-  T(s, l, { x: 10.36, y: y + 0.24, w: 2.35, h: 0.32, fontSize: 10, color: K.sub, valign: "middle" });
-  T(s, v, { x: 9.95, y: y + 0.62, w: 2.9, h: 0.5, fontFace: NUML, fontSize: 26, color: c });
-  T(s, sub, { x: 9.95, y: y + 1.14, w: 2.9, h: 0.3, fontSize: 9.5, color: K.dim });
-});
-note(s, "第四，时间规律。英国销售的旺季是 9 到 11 月，比前 30 天高 72%；但黑五当天反而下降 40%，因为客户多是批发商，已经提前进货。巴西是普通消费者，黑五当天是前 30 天日均的 6.4 倍。");
+note(s, "");
 
-// ================= 13 成果⑤：预测与备货 =================
-s = slide(2, "成果⑤　日常预测用 Holt-Winters，旺季备货用“去年同期涨幅”", "预警规则：预计未来 30 天日均 > 过去 30 天日均 × 1.5 时提示备货", "outputs/tables/05_预测模型对比.csv、05_预警回测汇总.csv（2011 年 45 个起点）");
-card(s, 0.6, 2.0, 5.6, 4.95); cardHead(s, 0.6, 2.0, 5.6, "LuChartColumn", "日销售额预测误差 MAPE（越低越好）");
-vbars(s, [[26.7, "Holt-Winters", "hi"], [33.9, "SARIMA", "lo"], [33.9, "上周同一天", "lo"]], 1.2, 6.25, 3.2, 0.85, 1.6, { max: 40, fmt: (v) => v.toFixed(1) + "%" });
-card(s, 6.4, 2.0, 6.4, 2.95); cardHead(s, 6.4, 2.0, 6.4, "LuBell", "备货预警回测（实际需要备货 5 次）", "同比更准");
-["方法", "发出预警", "正确", "漏报", "误报"].forEach((h, j) => T(s, h, { x: [6.65, 9.25, 10.15, 10.95, 11.75][j], y: 2.68, w: 1.6, h: 0.3, fontSize: 9.5, color: K.dim }));
+// ================= 13 成果⑤：预测与备货（高密度） =================
+const BT = csv("05_预警规则回测.csv"), MP = csv("05_预测模型对比.csv");
+s = slide(2, "成果⑤　日常预测用 Holt-Winters，旺季备货用“去年同期涨幅”", "预警规则：预计未来 30 天日均 > 过去 30 天日均 × 1.5 时提示备货 · 2011 年每周一个起点，共 45 次回测", "outputs/tables/05_预警规则回测.csv、05_预测模型对比.csv、05_预警回测汇总.csv");
+card(s, 0.6, 1.95, 7.6, 3.2); cardHead(s, 0.6, 1.95, 7.6, "LuChartSpline", "未来 30 天日均：实际 vs 两种预测（千英镑）", `${BT.length} 个起点`);
+const LBL = BT.map((r) => `${+r["起点"].slice(5, 7)}/${+r["起点"].slice(8)}`);
+const kk = (k) => BT.map((r) => +(r[k] / 1000).toFixed(1));
+s.addChart(p.charts.LINE, [
+  { name: "实际", labels: LBL, values: kk("实际30天日均") },
+  { name: "Holt-Winters", labels: LBL, values: kk("预测30天日均") },
+  { name: "同比规则", labels: LBL, values: kk("同比预测30天日均") },
+  { name: "预警线（过去 30 天 ×1.5）", labels: LBL, values: BT.map((r) => +(r["过去30天日均"] * 1.5 / 1000).toFixed(1)) }], {
+  x: 0.7, y: 2.55, w: 7.4, h: 2.55, chartColors: [K.fg, K.cy, K.amber, K.rose], lineSize: 1.75, lineDataSymbol: "none",
+  valAxisLabelColor: K.dim, valAxisLabelFontSize: 8, valAxisLabelFontFace: "Consolas", valAxisLineShow: false, valGridLine: { color: "1C3326", size: 0.5 }, catGridLine: { style: "none" },
+  catAxisLabelColor: K.dim, catAxisLabelFontSize: 8, catAxisLabelFontFace: "Consolas", catAxisLabelFrequency: 4, catAxisLineShow: false,
+  showLegend: true, legendPos: "t", legendColor: K.sub, legendFontSize: 9, legendFontFace: YH });
+card(s, 8.4, 1.95, 4.4, 3.2); cardHead(s, 8.4, 1.95, 4.4, "LuChartColumn", "日销售额预测误差 MAPE", "越低越好");
+s.addChart(p.charts.BAR, [{ name: "MAPE", labels: ["Holt-Winters", "SARIMA", "上周同一天"], values: MP.map((r) => +(+r["MAPE%"]).toFixed(1)) }], {
+  x: 8.5, y: 2.5, w: 4.2, h: 2.2, barDir: "col", barGapWidthPct: 55, chartColors: [K.acc2, "2B5D47", "2B5D47"], valAxisHidden: true, valAxisMinVal: 0, valAxisMaxVal: 42,
+  valGridLine: { style: "none" }, catGridLine: { style: "none" }, catAxisLabelColor: K.sub, catAxisLabelFontSize: 10, catAxisLabelFontFace: YH, catAxisLineShow: false,
+  showValue: true, dataLabelPosition: "outEnd", dataLabelColor: K.fg, dataLabelFontSize: 12, dataLabelFontFace: "Consolas", dataLabelFormatCode: '0.0"%"', showLegend: false });
+T(s, "MAE：" + MP.map((r) => "£" + fmtN(Math.round(+r["MAE（英镑）"]))).join(" / "), { x: 8.6, y: 4.72, w: 4.0, h: 0.3, fontFace: NUMS, fontSize: 9.5, color: K.dim, align: "center" });
+card(s, 0.6, 5.3, 7.6, 1.65); cardHead(s, 0.6, 5.3, 7.6, "LuBell", "备货预警回测：实际需要备货 5 次");
+["发出预警", "正确", "漏报", "误报"].forEach((h, j) => T(s, h, { x: [4.1, 5.15, 6.05, 6.95][j], y: 5.38, w: 1.0, h: 0.3, fontSize: 9, color: K.dim, align: "center", valign: "middle" }));
 [["Holt-Winters 预测", ["2", "1", "4", "1"], false], ["去年同期涨幅（同比）", ["4", "3", "2", "1"], true]].forEach(([l, vs, hi], i) => {
-  const y = 3.05 + i * 0.75;
-  s.addShape(p.shapes.ROUNDED_RECTANGLE, { x: 6.6, y, w: 6.0, h: 0.6, rectRadius: 0.1, fill: { color: hi ? K.cardL : K.card2 }, line: { color: hi ? K.cy : K.bd, width: 0.75 } });
-  T(s, l, { x: 6.75, y, w: 2.5, h: 0.6, fontSize: 11, color: hi ? K.fg : K.sub, valign: "middle", bold: hi });
-  vs.forEach((v, j) => T(s, v, { x: [9.25, 10.15, 10.95, 11.75][j], y, w: 0.7, h: 0.6, fontFace: NUMS, fontSize: 15, color: hi && j === 1 ? K.cy2 : K.fg, valign: "middle" }));
+  const y = 5.92 + i * 0.5;
+  s.addShape(p.shapes.ROUNDED_RECTANGLE, { x: 0.8, y, w: 7.2, h: 0.42, rectRadius: 0.08, fill: { color: hi ? K.cardL : K.card2 }, line: { color: hi ? K.amber : K.bd, width: 0.75 } });
+  T(s, l, { x: 0.98, y, w: 3.0, h: 0.42, fontSize: 11, color: hi ? K.fg : K.sub, valign: "middle", bold: hi });
+  vs.forEach((v, j) => T(s, v, { x: [4.1, 5.15, 6.05, 6.95][j], y, w: 1.0, h: 0.42, fontFace: NUMS, fontSize: 14, color: hi && j === 1 ? K.amber : K.fg, align: "center", valign: "middle" }));
 });
-card(s, 6.4, 5.1, 6.4, 1.85); cardHead(s, 6.4, 5.1, 6.4, "LuLightbulb", "为什么");
-T(s, "Holt-Winters 只学到一周内的起伏，抓不住 9 月的季节性跃升；同比规则直接利用上一年的旺季。以上都是历史回测，不是真实备货决策。", { x: 6.62, y: 5.68, w: 6.0, h: 1.15, fontSize: 11, color: K.sub });
-note(s, "第五，预测与备货。日销售额预测上 Holt-Winters 误差最小，MAPE 26.7%。但做季度备货预警时，按去年同期涨幅的规则更好：实际需要备货 5 次，它命中 3 次，Holt-Winters 只命中 1 次。");
+card(s, 8.4, 5.3, 4.4, 1.65, { glow: true });
+[["LuTrendingUp", "日常预测", "Holt-Winters", K.cy2], ["LuBell", "旺季备货", "同比规则", K.amber]].forEach(([icn, a, b, c], i) => {
+  const y = 5.48 + i * 0.6; iconBox(s, 8.62, y, icn, 0.42);
+  T(s, a, { x: 9.2, y, w: 1.3, h: 0.42, fontSize: 12, color: K.sub, valign: "middle" });
+  T(s, b, { x: 10.45, y, w: 2.2, h: 0.42, fontSize: 15, bold: true, color: c, valign: "middle" });
+});
+note(s, "");
 
 // ================= 14 成果⑥：运营助手 =================
 s = slide(2, "成果⑥　把研究做成“电商运营助手”：上传订单表，三步得到运营看板", "每次都用店铺自己的订单重新训练；不绑定任何一份数据", "tool/web_app.py、tool/web/index.html（第三版界面）");
-shot(s, "13_网页版第三版_运营看板.png", 0.6, 2.0, 7.4, null, { tag: "运营看板" });
+shot(s, path.join(CARDS, "dash.png"), 0.6, 2.0, 7.4, null, { tag: "运营看板" });
 [["LuMousePointerClick", "① 选订单表", "CSV / Excel / zip，或真实店铺示例"], ["LuSearch", "② 确认列", "自动识别客户编号、时间、金额"], ["LuLayoutDashboard", "③ 运营看板", "客群、挽回名单、备货预警、模型分析"]].forEach(([icn, t, d], i) => {
   const y = 2.0 + i * 0.86; card(s, 8.2, y, 4.6, 0.74, { edge: false });
   iconBox(s, 8.38, y + 0.16, icn, 0.42);
@@ -440,14 +573,21 @@ card(s, 8.2, 4.65, 4.6, 2.3); cardHead(s, 8.2, 4.65, 4.6, "LuUsers", "谁用、�
 });
 note(s, "第六，我们把三项研究做成了电商运营助手。上传订单表，自动识别字段，就能得到运营看板，店长、营销、客服、采购各取所需。每次都用这家店自己的订单重新训练。");
 
-// ================= 15 成果⑦：看板截图 =================
-s = slide(2, "成果⑦　看板既给出结论，也给出结论的依据", "以下均为本机运行截图（英国 UCI 示例，第三版界面）", "本机运行截图");
-[["13_网页版第三版_挽回名单.png", "挽回名单 + 查客户：点击即看流失概率与建议"], ["13_网页版第三版_备货预警.png", "备货预警：可回看任一历史日期，检验当时准不准"],
- ["13_网页版第三版_选K雷达.png", "模型分析：为什么分 4 群、各群 RFM 雷达图"], ["13_网页版第三版_ROC混淆.png", "模型分析：ROC 曲线与混淆矩阵"]].forEach(([f, cap], i) => {
-  const x = 0.6 + (i % 2) * 6.15, y = 1.95 + Math.floor(i / 2) * 2.6;
-  shot(s, f, x, y, 6.0, cap, { maxH: 2.08 });
+// ================= 15–18 看板截图：每页两张，各占半页（第三版界面，本机 2 倍分辨率截图） =================
+const C = (n) => path.join(CARDS, n + ".png");
+[["看板①　客服视角：该联系谁、怎么联系，一眼可见", "rescue", 7.35, "LuUsers", "挽回名单", "流失概率 ≥ 50% 的高价值 / 流失风险客户，按消费排序，可搜索、可筛选", "前 300 人",
+   "cbox", "LuSearch", "查客户", "输入编号：未来 90 天流失概率 78%，并给出挽回建议", "单个客户"],
+ ["看板②　采购视角：备货预警可回看任意历史日期，检验当时准不准", "stock", 7.35, "LuBell", "备货预警（预警日 2011-09-05）", "预计未来 30 天上涨 57%，触发预警；事后实际上涨 68%", "回看历史",
+   "fc", "LuChartSpline", "预测检验", "用之前的数据预测最后 28 天，与真实销量对比：MAPE 29%", "Holt-Winters"],
+ ["看板③　分群依据：为什么分 4 群，各群差在哪", "k", 6.05, "LuLayers", "怎么选客群数量 K", "K = 3–6 中，K = 4 的轮廓系数最高（0.364），所以分 4 群", "轮廓系数",
+   "radar", "LuTarget", "各客群 RFM 雷达图", "R、F、M 三项按 20–100 打分，越靠外越好", "4 个客群"],
+ ["看板④　流失模型依据：ROC 曲线与混淆矩阵", "roc", 6.05, "LuShieldCheck", "ROC 曲线（测试集）", "曲线越靠左上越好；虚线为随机猜测", "AUC 0.771",
+   "cm", "LuScale", "混淆矩阵（流失概率 ≥ 50% 判为流失）", "测试集 1,054 人：流失客户找出 71%，判为流失的人中 75% 确实流失", "测试集"]].forEach(([title, f1, w1, i1, t1, c1, p1, f2, i2, t2, c2, p2]) => {
+  s = slide(2, title, "第三版界面 · 英国 UCI 示例 · 本机运行截图", "tool/web/index.html（本机运行）");
+  panel(s, C(f1), 0.6, 1.95, w1, 5.0, i1, t1, c1, p1);
+  panel(s, C(f2), 0.6 + w1 + 0.15, 1.95, 12.2 - w1 - 0.15, 5.0, i2, t2, c2, p2);
+  note(s, "");
 });
-note(s, "这是看板里的几个部分：挽回名单可以搜索，点击客户就能看到流失概率和建议；备货预警可以回看历史日期；模型分析部分把选 K、雷达图、ROC 曲线、混淆矩阵都放进看板，让使用者知道结论的依据。");
 
 // ================= 16 成果⑧：演示视频 =================
 s = slide(2, "成果⑧　现场演示：在本机真实运行电商运营助手", "本机录屏，自动配音与字幕；H&M 分析等待部分已快进", "video/电商运营助手_演示_2分钟.mp4（完整版：video/电商运营助手_完整演示.mp4）");
@@ -478,7 +618,6 @@ shot(s, "13_网页版第三版_HM看板.png", 6.8, 2.0, 6.0, `H&M：${fmtN(HM.cu
 note(s, `验证方面，美国 CDNOW 和台湾大丰没有参与建模，不改代码就能跑，AUC 0.823 和 0.735。H&M 三千一百七十九万行、${Math.round(HM.customers / 1e4)} 万客户，本机约 6 分钟跑完，AUC ${HM.auc}。`);
 
 // ================= 18 AI 辅助（图标为主、短句、留白） =================
-const big = (n, c) => path.join(A, `big_${n}_${c}.png`);
 s = slide(3, "AI 辅助：Claude 写代码，我们定方向、做验收", "Claude 作为编程助手参与全程", "GitHub 提交记录；期末报告 8.6 节");
 // 左：Claude 图标 + 两个对话气泡
 img(s, path.join(A, "halo.png"), 1.0, 2.35, 4.2, 4.2);
@@ -520,7 +659,7 @@ T(s, "持续迭代", { x: 2.5, y: 4.85, w: 2.0, h: 0.36, fontSize: 13, bold: tru
   s.addShape(p.shapes.ROUNDED_RECTANGLE, { x: cx - w / 2, y: cy - 0.19, w, h: 0.38, rectRadius: 0.19, fill: { color: K.card2 }, line: { color: K.bd2, width: 0.75 } });
   T(s, t, { x: cx - w / 2, y: cy - 0.19, w, h: 0.38, fontSize: 11, color: K.fg, align: "center", valign: "middle" });
 });
-[["LuHistory", "6EE7B7", "数据偏旧", "UCI 是 2009–2011 年英国批发数据", K.acc],
+[["LuHistory", "6EE7B7", "数据偏旧", "近年完整订单数据难以公开获取，用经典数据验证方法", K.acc],
  ["LuMapPinOff", "FDA4AF", "缺大陆数据", "天池需登录认证，且没有金额", K.rose],
  ["LuMegaphone", "67E8F9", "未真实投放", "挽回效果待店铺 A/B 验证", K.cy],
  ["LuHourglass", "FBBF24", "时间跨度短", "仅两年数据，AUC 为离线结果", K.amber]].forEach(([n, ic2, t, d, c], i) => {
@@ -555,5 +694,5 @@ for (const sl of p.slides) for (const o of sl._slideObjects || []) if (o.text) f
 
 p.writeFile({ fileName: OUT }).then(() => {
   const zh = NOTES.join("").match(/[一-鿿]/g).length;
-  console.log(`已生成：${OUT}（${TOTAL} 页；讲稿约 ${zh} 个汉字，按每分钟 250 字约 ${(zh / 250 * 1.1).toFixed(1)} 分钟，另有视频约 1.5 分钟）`);
+  console.log(`已生成：${OUT}（${TOTAL} 页；讲稿约 ${zh} 个汉字，按每分钟 250 字约 ${(zh / 250).toFixed(1)} 分钟，另有视频约 1.5 分钟）`);
 });
