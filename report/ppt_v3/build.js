@@ -134,7 +134,9 @@ function hbars(s, data, x, y0, maxW, rh, gap, o = {}) {
   });
 }
 const NOTES = [];
-const note = (s, t) => { s.addNotes(t); NOTES.push(t); };
+// 讲稿统一放在 notes.json（按页顺序，约 12 分钟）；缺省时用页内默认文字
+const NOTE_TXT = JSON.parse(fs.readFileSync(path.join(__dirname, "notes.json"), "utf-8")).map((t) => t.replace("{NCOMMIT}", NCOMMIT));
+const note = (s, t) => { t = NOTE_TXT[pageNo - 1] || t; s.addNotes(t); NOTES.push(t); };
 
 // ================= 1 封面 =================
 let s = p.addSlide({ masterName: "BG" }); s.background = { path: path.join(A, "bg_cover.png") }; pageNo += 1;
@@ -551,6 +553,6 @@ const TOTAL = pageNo;
 for (const sl of p.slides) for (const o of sl._slideObjects || []) if (o.text) for (const r of o.text) if (r.text === " / TT") r.text = " / " + String(TOTAL).padStart(2, "0");
 
 p.writeFile({ fileName: OUT }).then(() => {
-  const chars = NOTES.join("").replace(/\s/g, "").length;
-  console.log(`已生成：${OUT}（${TOTAL} 页；讲稿约 ${chars} 字，约 ${(chars / 230).toFixed(1)} 分钟 + 视频）`);
+  const zh = NOTES.join("").match(/[一-鿿]/g).length;
+  console.log(`已生成：${OUT}（${TOTAL} 页；讲稿约 ${zh} 个汉字，按每分钟 250 字约 ${(zh / 250 * 1.1).toFixed(1)} 分钟，另有视频约 1.5 分钟）`);
 });
