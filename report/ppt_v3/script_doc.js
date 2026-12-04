@@ -11,16 +11,18 @@ const titles = ["封面", "我们的项目（GitHub）", "起点：开源半成�
 const F = "Microsoft YaHei";
 const secs = notes.map((t, i) => i === 15 ? 100 : Math.round((t.match(/[\u4e00-\u9fff]/g) || []).length / 250 * 1.1 * 60));
 let acc = 0;
-const kids = [new Paragraph({ children: [new TextRun({ text: "答辩讲稿（约 12 分钟）", bold: true, size: 40, font: F })], spacing: { after: 200 } }),
-  new Paragraph({ children: [new TextRun({ text: "与《汇报PPT_第三版》每页备注一致。每页标出建议用时和累计时间；第 16 页播放视频约 1.5 分钟。", size: 24, color: "666666", font: F })], spacing: { after: 300 } })];
+const kids = [new Paragraph({ children: [new TextRun({ text: "答辩讲稿（约 12 分钟 · 学术汇报）", bold: true, size: 40, font: F })], spacing: { after: 200 } }),
+  new Paragraph({ children: [new TextRun({ text: "与《汇报PPT_第三版》每页备注一致。第 1–8 页（项目起点、探索过程）由游泓柯讲，第 9–20 页（研究成果、不足与总结）由罗祺骞讲。每页标出建议用时和累计时间；第 16 页播放视频约 1.5 分钟。", size: 24, color: "666666", font: F })], spacing: { after: 300 } })];
 notes.forEach((t, i) => {
   acc += secs[i];
   const mm = `${Math.floor(acc / 60)}:${String(acc % 60).padStart(2, "0")}`;
+  if (i === 0 || i === 8) kids.push(new Paragraph({ heading: HeadingLevel.HEADING_1, spacing: { before: 400, after: 100 },
+    children: [new TextRun({ text: i === 0 ? "主讲：游泓柯（第 1–8 页）" : "主讲：罗祺骞（第 9–20 页）", bold: true, size: 34, font: F, color: i === 0 ? "0E7490" : "B45309" })] }));
   kids.push(new Paragraph({ heading: HeadingLevel.HEADING_2, spacing: { before: 300, after: 100 },
     children: [new TextRun({ text: `第 ${i + 1} 页　${titles[i]}`, bold: true, size: 30, font: F, color: "047857" }),
       new TextRun({ text: `　约 ${secs[i]} 秒 · 累计 ${mm}`, size: 22, font: F, color: "888888" })] }));
   kids.push(new Paragraph({ spacing: { line: 420, after: 120 }, children: [new TextRun({ text: t, size: 28, font: F })] }));
 });
 const doc = new Document({ sections: [{ properties: {}, children: kids }] });
-const out = path.join(ROOT, "report", "答辩讲稿_12分钟.docx");
+const out = path.join(ROOT, "report", "答辩讲稿_12分钟_分工版.docx");
 Packer.toBuffer(doc).then((b) => { fs.writeFileSync(out, b); console.log("已生成：" + out + "，总计约 " + Math.round(acc / 6) / 10 + " 分钟"); });

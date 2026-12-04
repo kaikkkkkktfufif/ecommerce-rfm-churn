@@ -136,7 +136,8 @@ function hbars(s, data, x, y0, maxW, rh, gap, o = {}) {
 const NOTES = [];
 // 讲稿统一放在 notes.json（按页顺序，约 12 分钟）；缺省时用页内默认文字
 const NOTE_TXT = JSON.parse(fs.readFileSync(path.join(__dirname, "notes.json"), "utf-8")).map((t) => t.replace("{NCOMMIT}", NCOMMIT));
-const note = (s, t) => { t = NOTE_TXT[pageNo - 1] || t; s.addNotes(t); NOTES.push(t); };
+const speaker = (i) => (i <= 8 ? "游泓柯" : "罗祺骞"); // 第 1–8 页游泓柯讲，第 9–20 页罗祺骞讲
+const note = (s, t) => { t = NOTE_TXT[pageNo - 1] || t; s.addNotes(`【${speaker(pageNo)}】` + t); NOTES.push(t); };
 
 // ================= 1 封面 =================
 let s = p.addSlide({ masterName: "BG" }); s.background = { path: path.join(A, "bg_cover.png") }; pageNo += 1;
