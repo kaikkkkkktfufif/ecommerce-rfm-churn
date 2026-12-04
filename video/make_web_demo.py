@@ -239,7 +239,26 @@ def compose(short: bool = False, medium: bool = False):
     print("完成：", out, f"{sum(_dur(p) for p in parts):.0f} 秒")
 
 
+def dub(voice: str, delay: float):
+    """用真人配音替换 3 分钟版的配音（画面和字幕不变）。delay：配音整体推后的秒数，用来对齐画面。
+    python video/make_web_demo.py --dub 配音.m4a 1.3"""
+    tts = WORK / "演示_3分钟_语音合成配音.mp4"
+    if not tts.exists():
+        OUT_MEDIUM.replace(tts)  # 保留合成配音的版本
+    ms = int(delay * 1000)
+    subprocess.run([ffmpeg(), "-y", "-loglevel", "error", "-i", str(tts), "-i", voice,
+                    "-filter_complex", f"[0:v]tpad=stop_mode=clone:stop_duration=1[v];"
+                    f"[1:a]aresample=48000,highpass=f=80,afftdn=nf=-25,adelay={ms}|{ms},loudnorm=I=-16:TP=-1.5,aresample=48000[a]",
+                    "-map", "[v]", "-map", "[a]", "-shortest", "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-movflags", "+faststart", str(OUT_MEDIUM)], check=True)
+    print("完成：", OUT_MEDIUM, f"{_dur(OUT_MEDIUM):.1f} 秒")
+
+
 if __name__ == "__main__":
+    if "--dub" in sys.argv:
+        i = sys.argv.index("--dub")
+        dub(sys.argv[i + 1], float(sys.argv[i + 2]))
+        sys.exit()
     WORK.mkdir(parents=True, exist_ok=True)
     if "--excel-only" in sys.argv:
         record_excel()
