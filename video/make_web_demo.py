@@ -23,7 +23,8 @@ BASE = Path(__file__).resolve().parent.parent
 WORK = BASE / "video" / "_web_build"
 REC = WORK / "rec"
 OUT = BASE / "video" / "电商运营助手_完整演示.mp4"
-OUT_SHORT = BASE / "video" / "电商运营助手_演示_2分钟.mp4"  # --short：答辩现场播放用，画面加速、配音精简
+OUT_SHORT = BASE / "video" / "电商运营助手_演示_2分钟.mp4"  # --short：画面加速、配音精简
+OUT_MEDIUM = BASE / "video" / "电商运营助手_演示_3分钟.mp4"  # --medium：答辩现场播放用，版面导览 + 真 Excel 录屏 + H&M 数据来源
 PORT = 8791
 PY = sys.executable
 
@@ -35,12 +36,12 @@ def ffmpeg() -> str:
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
-def tts_all(items: list[tuple[str, Path]]) -> None:
+def tts_all(items: list[tuple[str, Path]], rate: int = 0) -> None:
     """一次调用 PowerShell，把每句话转成 wav（Microsoft Huihui）。"""
     lst = WORK / "tts.json"
     lst.write_text(json.dumps([[t, str(p)] for t, p in items], ensure_ascii=False), encoding="utf-8")
     ps = ("Add-Type -AssemblyName System.Speech;$s=New-Object System.Speech.Synthesis.SpeechSynthesizer;"
-          "$s.SelectVoice('Microsoft Huihui Desktop');$s.Rate=0;"
+          f"$s.SelectVoice('Microsoft Huihui Desktop');$s.Rate={rate};"
           f"$j=Get-Content -Raw -Encoding UTF8 '{lst}' | ConvertFrom-Json;"
           "foreach($x in $j){$s.SetOutputToWaveFile($x[1]);$s.Speak($x[0]);$s.SetOutputToNull()}")
     subprocess.run([os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoProfile", "-Command", ps], check=True)
@@ -49,6 +50,12 @@ def tts_all(items: list[tuple[str, Path]]) -> None:
 def wav_len(p: Path) -> float:
     with wave.open(str(p)) as w:
         return w.getnframes() / w.getframerate()
+
+
+def _dur(p: Path) -> float:
+    r = subprocess.run([ffmpeg(), "-i", str(p)], capture_output=True, text=True, encoding="utf-8", errors="ignore").stderr
+    h, m_, sec = r.split("Duration: ")[1].split(",")[0].split(":")
+    return int(h) * 3600 + int(m_) * 60 + float(sec)
 
 
 def start_server():
@@ -74,10 +81,20 @@ def record():
         subprocess.run(["node", str(BASE / "video" / "record_web_demo.js")], env=env, check=True)
     finally:
         srv.terminate()
+    record_excel()
 
 
-def compose(short: bool = False):
+def record_excel():
+    """用本机真正的 Excel 打开刚下载的报表，逐页展示并录屏（约 40 秒，期间 Excel 窗口会置顶）。"""
+    ps = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+    subprocess.run([ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(BASE / "video" / "record_excel.ps1"),
+                    str(REC / "uci_报表.xlsx"), str(REC / "excel.mp4"), str(REC / "excel_marks.json"), ffmpeg()], check=True)
+
+
+def compose(short: bool = False, medium: bool = False):
     marks = json.loads((REC / "marks.json").read_text(encoding="utf-8"))
+    if (REC / "excel_marks.json").exists():
+        marks["excel"] = json.loads((REC / "excel_marks.json").read_text(encoding="utf-8-sig"))
     hm = json.loads((BASE / "outputs" / "tables" / "hm_scale_test.json").read_text(encoding="utf-8"))
     wait_min = round((marks["hm"]["dash"] - marks["hm"]["run"]) / 60)
     cards = WORK / "cards"
@@ -128,10 +145,41 @@ def compose(short: bool = False):
                                                  f"{hm['customers'] / 1e4:.0f} 万个客户，{hm['k']} 个客群，A U C {hm['auc']}，模型分析同样自动生成。")], 1.8),
         ]
 
+    if medium:  # 3 分钟版：放慢节奏，逐块介绍看板版面，用真正的 Excel 打开报表，并说明 H&M 数据来源
+        X = marks["excel"]
+        src_card = card("hm_src.png", "H&M 数据从哪里来",
+                        f"Kaggle 公开比赛：H&M Personalized Fashion Recommendations\n{hm['range']} · {hm['rows']:,} 行 · {hm['customers']:,} 个客户")
+        pieces = [
+            (intro, 0, 0, ["下面演示电商运营助手，画面全部为本机真实运行录制。"]),
+            ("raw", 0, marks["raw"]["end"], ["这是英国礼品批发店导出的原始订单表。", "红色是取消订单，黄色是缺失客户编号的记录。"]),
+            ("uci", 0, U["dash"], ["第一步，选择订单表，这里用英国店铺示例。", "第二步，程序自动识别各列，确认后开始分析。"], 1.4),
+            ("uci", U["dash"], U["kpis"], ["几秒后进入运营看板，右上角可以换店分析或下载报表。"]),
+            ("uci", U["kpis"], U["seg"], [("第一行是关键指标：5,860 个客户，4 个客群，960 人值得挽回。", "第一行是关键指标：5860 个客户，4 个客群，960 人值得挽回。")]),
+            ("uci", U["seg"], U["rescue"], ["第二行左边是客群构成，", "右边是每个客群的人数和运营策略。"]),
+            ("uci", U["rescue"], U["stock"], ["第三行给客服：挽回名单可以按风险筛选，", "点击客户即可看到流失概率和跟进建议。"]),
+            ("uci", U["stock"], U["model"], ["第四行给采购：选预警日期，对比预测与实际，判断是否备货。"]),
+            ("uci", U["model"], U["analysis"], ["第五行说明流失模型靠不靠谱，以及哪些特征最重要。"]),
+            ("uci", U["analysis"], U["a_roc"], ["下方模型分析给出依据：先是选客群数量和各客群雷达图；"]),
+            ("uci", U["a_roc"], U["a_month"], ["然后是流失模型的 ROC 曲线和混淆矩阵；"]),
+            ("uci", U["a_month"], U["download"], ["最后是销售规律、趋势分解、预测检验和地区对比。"], 1.2),
+            ("uci", U["download"], U["end"], ["点击下载，得到 Excel 运营报表。"]),
+            ("excel", X["s1"], X["s3"], ["用 Excel 打开报表：总览页汇总主要结论，", "客群概览页列出各客群的规模和策略。"]),
+            ("excel", X["s3"], X["s5"], ["挽回名单 960 人，附流失概率和建议；", ("客户明细列出全部 5,860 位客户。", "客户明细列出全部 5860 位客户。")]),
+            ("excel", X["s5"], X["end"], ["最后是备货预警、未来 7 天销量预测和模型评估。"]),
+            (src_card, 0, 0, [("规模测试用 H&M 数据，来自 Kaggle 公开比赛，是真实交易记录。", "规模测试用 H 和 M 数据，来自 Kaggle 公开比赛，是真实交易记录。"),
+                              ("2018 到 2020 年，共 3,179 万行、136 万个客户。", "2018 到 2020 年，共三千一百七十九万行、136 万个客户。")]),
+            ("hm", 0, M["run"] + 3, ["导入后，程序同样自动识别字段，开始分析。"], 1.2),
+            (ff, 0, 0, [(f"实际运行约 {wait_min} 分钟，视频中已快进。", f"实际运行约 {wait_min} 分钟，视频中已快进。")]),
+            ("hm", M["dash"] - 0.5, M["end"], [(f"分析完成：{hm['customers'] / 1e4:.0f} 万个客户，{hm['k']} 个客群，流失模型 AUC 为 {hm['auc']}。",
+                                                 f"分析完成：{hm['customers'] / 1e4:.0f} 万个客户，{hm['k']} 个客群，流失模型 A U C 为 {hm['auc']}。"),
+                                                "数千万行的数据同样可以使用。"], 1.3),
+            (outro, 0, 0, ["以上是电商运营助手的完整演示，谢谢观看。"]),
+        ]
+
     # 配音
     items, plan = [], []
     pieces = [pc if len(pc) == 5 else (*pc, 1.0) for pc in pieces]
-    tag = "s" if short else ""
+    tag = "m" if medium else "s" if short else ""
     for i, (_, _, _, sents, _) in enumerate(pieces):
         lines = []
         for j, sent in enumerate(sents):
@@ -141,7 +189,7 @@ def compose(short: bool = False):
             items.append((say, w))
             lines.append((sub, w))
         plan.append(lines)
-    tts_all(items)
+    tts_all(items, rate=1 if medium else 0)
 
     ff_exe = ffmpeg()
     parts = []
@@ -156,11 +204,13 @@ def compose(short: bool = False):
             subs.append((png, t, t + d, w))
             t += d + gap
         audio_len = t
+        if medium and isinstance(src, str):  # 3 分钟版：画面比配音长时自动加速（最多 2 倍），让画面跟着解说走
+            speed = min(2.0, max(speed, (b - a) / (audio_len + 0.6)))
         vid_len = (b - a) / speed if isinstance(src, str) else 0
         dur = max(vid_len, audio_len + 0.6)
         cmd = [ff_exe, "-y", "-loglevel", "error"]
         if isinstance(src, str):
-            cmd += ["-ss", f"{a:.2f}", "-to", f"{b:.2f}", "-i", str(REC / f"{src}.webm")]
+            cmd += ["-ss", f"{a:.2f}", "-to", f"{b:.2f}", "-i", str(REC / (f"{src}.mp4" if src == "excel" else f"{src}.webm"))]
         else:
             cmd += ["-loop", "1", "-t", f"{dur:.2f}", "-i", str(src)]
         for png, *_ in subs:
@@ -168,7 +218,7 @@ def compose(short: bool = False):
         for *_, w in subs:
             cmd += ["-i", str(w)]
         n = len(subs)
-        fl = [f"[0:v]setpts=(PTS-STARTPTS)/{speed},fps=30,scale=1440:900,setsar=1,tpad=stop_mode=clone:stop_duration={dur:.2f},trim=0:{dur:.2f}[v0]"]
+        fl = [f"[0:v]setpts=(PTS-STARTPTS)/{speed},fps=30,scale=1440:900:out_range=tv,format=yuv420p,setsar=1,tpad=stop_mode=clone:stop_duration={dur:.2f},trim=0:{dur:.2f}[v0]"]
         for k, (_, s0, s1, _) in enumerate(subs):
             fl.append(f"[v{k}][{k + 1}:v]overlay=0:770:enable='between(t,{s0:.2f},{s1:.2f})'[v{k + 1}]")
         for k, (_, s0, _, _) in enumerate(subs):
@@ -177,19 +227,22 @@ def compose(short: bool = False):
         fl.append("".join(f"[a{k}]" for k in range(n)) + f"amix=inputs={n}:normalize=0,apad,atrim=0:{dur:.2f}[aout]")
         part = WORK / f"part_{tag}{i:02d}.mp4"
         cmd += ["-filter_complex", ";".join(fl), "-map", f"[v{n}]", "-map", "[aout]", "-c:v", "libx264", "-preset", "medium",
-                "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2", str(part)]
+                "-crf", "20", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2", str(part)]
         subprocess.run(cmd, check=True)
         parts.append(part)
         print(f"第 {i + 1} 段：{dur:.1f} 秒")
+    out = OUT_MEDIUM if medium else OUT_SHORT if short else OUT
     lst = WORK / f"parts{tag}.txt"
     lst.write_text("".join(f"file '{p.as_posix()}'\n" for p in parts), encoding="utf-8")
     subprocess.run([ff_exe, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy",
-                    "-movflags", "+faststart", str(OUT_SHORT if short else OUT)], check=True)
-    print("完成：", OUT_SHORT if short else OUT)
+                    "-movflags", "+faststart", str(out)], check=True)
+    print("完成：", out, f"{sum(_dur(p) for p in parts):.0f} 秒")
 
 
 if __name__ == "__main__":
     WORK.mkdir(parents=True, exist_ok=True)
-    if "--compose-only" not in sys.argv:
+    if "--excel-only" in sys.argv:
+        record_excel()
+    elif "--compose-only" not in sys.argv:
         record()
-    compose(short="--short" in sys.argv)
+    compose(short="--short" in sys.argv, medium="--medium" in sys.argv)

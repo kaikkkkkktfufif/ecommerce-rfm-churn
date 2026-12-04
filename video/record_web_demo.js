@@ -4,7 +4,6 @@
 // 输出：OUTDIR 下每段一个 .webm，以及 marks.json（每段里各个时间点，单位秒，用于剪辑和配音对齐）
 const path = require("path");
 const fs = require("fs");
-const { execFileSync } = require("child_process");
 const { chromium } = require(process.env.PW_CORE);
 
 const APP = process.env.APP || "http://127.0.0.1:8791";
@@ -28,7 +27,9 @@ const CURSOR = () => {
   });
 };
 
+const ONLY = (process.env.SEGMENTS || "raw,uci,hm").split(",");  // 只重录其中几段时用，其余段的录像和时间点保留
 async function segment(browser, name, fn) {
+  if (!ONLY.includes(name)) return;
   const ctx = await browser.newContext({ viewport: SIZE, recordVideo: { dir: OUTDIR, size: SIZE }, acceptDownloads: true });
   await ctx.addInitScript(CURSOR);
   const page = await ctx.newPage();
@@ -42,13 +43,19 @@ async function segment(browser, name, fn) {
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 25 });
     await wait(0.35);
   };
+  const hl = async (loc, s = 2) => {  // 指向并加紫色框，停留 s 秒
+    await point(loc);
+    await loc.evaluate((e) => { e.dataset.ol = e.style.outline; e.style.outline = "3px solid #A78BFA"; e.style.outlineOffset = "4px"; e.style.borderRadius ||= "10px"; });
+    await wait(s);
+    await loc.evaluate((e) => { e.style.outline = e.dataset.ol || ""; });
+  };
   const click = async (loc) => { await point(loc); await loc.click(); };
   const scrollTo = async (sel, s = 1.2) => {
     await page.evaluate((q) => document.querySelector(q).scrollIntoView({ behavior: "smooth", block: "start" }), sel);
     await wait(s);
   };
   try {
-    await fn({ page, m, wait, point, click, scrollTo });
+    await fn({ page, m, wait, point, click, scrollTo, hl });
   } finally {
     m("end");
     const v = page.video();
@@ -72,7 +79,7 @@ async function segment(browser, name, fn) {
   });
 
   // 2 导入、分析、看板、导出（英国 UCI 示例）
-  await segment(browser, "uci", async ({ page, m, wait, point, click, scrollTo }) => {
+  await segment(browser, "uci", async ({ page, m, wait, point, click, scrollTo, hl }) => {
     await page.goto(APP);
     await page.waitForSelector(".ex");
     await wait(1.5);
@@ -90,64 +97,63 @@ async function segment(browser, name, fn) {
     m("run");
     await page.waitForSelector("#v3 #kpis", { state: "visible", timeout: 300000 });
     m("dash");
-    await wait(2.5);
-    await point(page.locator("#kpis"));
-    await wait(2);
-    await scrollTo("#segs");
-    await point(page.locator("#segs"));
-    await wait(2.5);
-    await scrollTo("#rSearch");
+    await wait(1.5);
+    // 版面导览：从上到下逐块指一遍（每块加紫色框）
+    m("top");
+    await hl(page.locator(".steps"), 2.5);
+    await hl(page.locator("#dTitle"), 2);
+    await hl(page.locator("#dl"), 2);
+    m("kpis");
+    await hl(page.locator("#kpis"), 3.5);
+    await scrollTo(".r-seg");
+    m("seg");
+    await hl(page.locator("#cSeg"), 3);
+    await hl(page.locator("#segs"), 4);
+    await scrollTo(".r-rescue");
     m("rescue");
+    await hl(page.locator("#rTable"), 2.5);
     await click(page.locator("#rRisk"));
     await page.locator("#rRisk").selectOption({ index: 1 }).catch(() => {});
     await wait(1.5);
     await click(page.locator("#rTable tr[data-id]").first());
-    await wait(2.5);
-    await point(page.locator("#cbox"));
-    await wait(2.5);
-    await scrollTo("#sDate");
+    await wait(1.5);
+    await hl(page.locator("#cbox"), 3.5);
+    await scrollTo(".r-stock");
     m("stock");
     await click(page.locator("#sDate"));
     await page.locator("#sDate").fill("2011-09-05");
     await click(page.getByRole("button", { name: "按这一天预测" }));
-    await wait(3);
-    await point(page.locator("#cStock"));
     await wait(2.5);
-    await scrollTo("#mInfo");
-    await point(page.locator("#mInfo"));
-    await wait(2.5);
-    m("analysis");  // 新增的“模型分析”：选 K、雷达图、ROC、混淆矩阵、季节规律、预测检验、地区对比
+    await hl(page.locator("#cStock"), 3.5);
+    await scrollTo(".r-model");
+    m("model");
+    await hl(page.locator("#mInfo"), 3);
+    await hl(page.locator("#cImp"), 3);
+    m("analysis");  // 模型分析：选 K、雷达图、ROC、混淆矩阵、季节规律、预测检验、地区对比
     await scrollTo(".sec", 1.5);
-    await point(page.locator("#cK"));
-    await wait(2);
-    await point(page.locator("#cRadar"));
-    await wait(2);
+    await hl(page.locator("#cK"), 2.5);
+    await hl(page.locator("#cRadar"), 2.5);
     await scrollTo("#cRoc", 1.2);
-    await point(page.locator("#cmBox .cm"));
-    await wait(2.5);
+    m("a_roc");
+    await hl(page.locator("#cRoc"), 2.5);
+    await hl(page.locator("#cmBox .cm"), 3);
     await scrollTo("#cMonth", 1.2);
-    await point(page.locator("#cWeek"));
-    await wait(2.5);
+    m("a_month");
+    await hl(page.locator("#cMonth"), 2.5);
+    await hl(page.locator("#cWeek"), 2.5);
     await scrollTo("#cTrend", 1.2);
-    await point(page.locator("#cFc"));
-    await wait(2.5);
+    m("a_trend");
+    await hl(page.locator("#cTrend"), 2.5);
+    await hl(page.locator("#cFc"), 2.5);
     await scrollTo("#regRow", 1.2);
-    await wait(2.5);
+    m("a_reg");
+    await hl(page.locator("#regRow"), 3);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" }));
     await wait(1.2);
     m("download");
     const [dl] = await Promise.all([page.waitForEvent("download"), click(page.locator("#dl"))]);
-    const saved = path.join(OUTDIR, "uci_报表.xlsx");
-    await dl.saveAs(saved);
-    execFileSync(process.env.PYTHON, ["-W", "ignore", path.join(ROOT, "video", "web_pages.py"), "excel", saved]);
-    await wait(1);
-    await page.goto("file:///" + path.join(WEB, "excel.html").replace(/\\/g, "/"));
-    m("excel");
-    await wait(1.5);
-    await point(page.locator("table").first());
-    await wait(2.5);
-    await point(page.locator("table").nth(1));
-    await wait(3);
+    await dl.saveAs(path.join(OUTDIR, "uci_报表.xlsx"));  // 之后由 record_excel.ps1 用真正的 Excel 打开录屏
+    await wait(2);
   });
 
   // 3 大数据：H&M 3,000 多万行
@@ -184,6 +190,8 @@ async function segment(browser, name, fn) {
   });
 
   await browser.close();
+  const mf = path.join(OUTDIR, "marks.json");
+  if (fs.existsSync(mf)) for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(mf, "utf-8")))) if (!ONLY.includes(k)) marks[k] = v;
   fs.writeFileSync(path.join(OUTDIR, "marks.json"), JSON.stringify(marks, null, 2));
   console.log(JSON.stringify(marks));
 })().catch((e) => { console.error(e); process.exit(1); });

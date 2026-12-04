@@ -360,22 +360,20 @@ PH.forEach(([t, icn, hex, c, cl, w, nodes, v, l, d], i) => {
 note(s, "");
 
 // ================= 8 分工与统筹 =================
-s = slide(1, "分工与统筹：两条主线并行，七天计划 + 三天缓冲，每天提交同步", `${NCOMMIT} 次提交 · 每完成一天：汇报 → 提交 GitHub → 再继续`, "CLAUDE.md 第 6 节七天计划；GitHub 提交记录（git log）");
+s = slide(1, "分工与统筹：两条主线并行，分阶段推进，全程 GitHub 协作", "开题 → 中期答辩 → 核心研究 → 扩展验证 → 工具化与总结", "中期答辩方案；期末报告；GitHub 提交记录");
 const OWN = { 两人: [K.amber, K.amber], 罗祺骞: [K.acc, K.acc2], 游泓柯: [K.cy, K.cy2] };
-card(s, 0.6, 1.95, 12.2, 2.05); cardHead(s, 0.6, 1.95, 12.2, "LuCalendar", "七天计划 + 缓冲日");
-Object.entries(OWN).forEach(([o, [c]], i) => {
-  const x = 9.3 + i * 1.15;
-  s.addShape(p.shapes.OVAL, { x, y: 2.24, w: 0.16, h: 0.16, fill: { color: c }, line: { type: "none" } });
-  T(s, o, { x: x + 0.22, y: 2.17, w: 0.9, h: 0.3, fontSize: 9.5, color: K.sub, valign: "middle" });
-});
-const PLAN = [["Day 1", "11/25", "环境 · 数据清洗", "两人"], ["Day 2", "11/26", "RFM + K-Means", "罗祺骞"], ["Day 3", "11/27", "跨平台对比", "罗祺骞"], ["Day 4", "11/28", "流失预测模型", "游泓柯"],
-  ["Day 5", "11/29", "时间序列", "游泓柯"], ["Day 6", "11/30", "整合 · 写报告", "两人"], ["Day 7", "12/1", "检查定稿", "两人"], ["缓冲", "12/2–4", "工具 · 扩展 · 提交", "两人"]];
-s.addShape(p.shapes.LINE, { x: 1.2, y: 3.13, w: 11.0, h: 0, line: { color: K.bd2, width: 1.25 } });
-PLAN.forEach(([d, dt, t, o], i) => {
-  const cx = 1.35 + i * 1.53, [c, cl] = OWN[o];
-  T(s, [{ text: d, options: { color: K.fg, bold: true } }, { text: "  " + dt, options: { color: K.dim } }], { x: cx - 0.75, y: 2.66, w: 1.5, h: 0.3, fontFace: NUMS, fontSize: 10, align: "center" });
-  s.addShape(p.shapes.OVAL, { x: cx - 0.11, y: 3.02, w: 0.22, h: 0.22, fill: { color: c }, line: { color: K.bg, width: 1.5 } });
-  T(s, t, { x: cx - 0.76, y: 3.32, w: 1.52, h: 0.55, fontSize: 10.5, color: cl, align: "center" });
+card(s, 0.6, 1.95, 12.2, 2.05); cardHead(s, 0.6, 1.95, 12.2, "LuCalendar", "项目路线图", "全部完成");
+const PLAN = [["选题与开题", "课题 · 开源基线调研", "LuTarget"], ["中期答辩", "方案与初步结果 · 收到三点意见", "LuGraduationCap"], ["核心研究", "清洗 · 分群 · 流失 · 时序", "LuChartSpline"],
+  ["扩展验证", "外部店铺 · 千万级测试 · A/B", "LuShieldCheck"], ["工具化与总结", "运营助手 · 报告 · 答辩", "LuRocket"]];
+// 进度条（已全部完成）
+s.addShape(p.shapes.ROUNDED_RECTANGLE, { x: 1.2, y: 2.96, w: 11.0, h: 0.1, rectRadius: 0.05, fill: { color: K.card2 }, line: { type: "none" } });
+img(s, path.join(A, "hbar_hi.png"), 1.2, 2.96, 11.0, 0.1);
+PLAN.forEach(([t, d, icn], i) => {
+  const cx = 1.45 + i * 2.62;
+  s.addShape(p.shapes.OVAL, { x: cx - 0.26, y: 2.75, w: 0.52, h: 0.52, fill: { color: K.card2 }, line: { color: K.acc2, width: 1.5 } });
+  img(s, big("LuCircleCheck", "A3E635"), cx - 0.15, 2.86, 0.3, 0.3);
+  T(s, t, { x: cx - 1.25, y: 3.32, w: 2.5, h: 0.32, fontSize: 13, bold: true, align: "center" });
+  T(s, d, { x: cx - 1.25, y: 3.63, w: 2.5, h: 0.28, fontSize: 9.5, color: K.sub, align: "center" });
 });
 [["罗祺骞", "分群主线", "6EE7B7", K.acc, K.acc2, ["数据预处理", "RFM 指标", "K-Means 调参", "跨平台对比"]],
  ["游泓柯", "预测主线", "67E8F9", K.cy, K.cy2, ["特征工程", "流失模型", "时间序列", "可视化与策略"]]].forEach(([n, r, hex, c, cl, chips], i) => {
@@ -391,13 +389,13 @@ PLAN.forEach(([d, dt, t, o], i) => {
     T(s, t, { x: cx, y: cy, w: 1.6, h: 0.44, fontSize: 10.5, align: "center", valign: "middle" });
   });
 });
-const CM = {}; execSync("git log --format=%ad --date=short", { cwd: ROOT, encoding: "utf-8" }).trim().split("\n").forEach((d) => (CM[d] = (CM[d] || 0) + 1));
-const CMD = Object.keys(CM).sort();
-card(s, 8.8, 4.15, 4.0, 2.8); cardHead(s, 8.8, 4.15, 4.0, "LuGithub", "每日 GitHub 提交", `${NCOMMIT} 次`);
-s.addChart(p.charts.BAR, [{ name: "提交", labels: CMD.map((d) => `${+d.slice(5, 7)}/${+d.slice(8)}`), values: CMD.map((d) => CM[d]) }], {
-  x: 8.9, y: 4.75, w: 3.8, h: 2.1, barDir: "col", barGapWidthPct: 40, chartColors: [K.acc2], valAxisHidden: true, valGridLine: { style: "none" }, catGridLine: { style: "none" },
-  catAxisLabelColor: K.sub, catAxisLabelFontSize: 8, catAxisLabelFontFace: "Consolas", catAxisLineShow: false,
-  showValue: true, dataLabelPosition: "outEnd", dataLabelColor: K.fg, dataLabelFontSize: 8, dataLabelFontFace: "Consolas", showLegend: false });
+card(s, 8.8, 4.15, 4.0, 2.8); cardHead(s, 8.8, 4.15, 4.0, "LuGithub", "协作方式", `${NCOMMIT} 次提交`);
+[["LuFolderGit2", "共享 GitHub 仓库", "代码、报告、工具同步"], ["LuRefreshCw", "汇报 → 提交 → 确认", "每完成一步再推进"], ["LuListChecks", "数字自动核对", "71 个关键数字一致"]].forEach(([icn, a, b], i) => {
+  const y = 4.82 + i * 0.68;
+  iconBox(s, 9.02, y, icn === "LuFolderGit2" ? icn : icn === "LuRefreshCw" ? "LuHistory" : "LuCircleCheck", 0.42);
+  T(s, a, { x: 9.6, y: y - 0.02, w: 3.1, h: 0.26, fontSize: 11.5, bold: true });
+  T(s, b, { x: 9.6, y: y + 0.24, w: 3.1, h: 0.24, fontSize: 9.5, color: K.sub });
+});
 note(s, "");
 
 // ================= 8 探索④：界面演进 =================
@@ -590,18 +588,18 @@ const C = (n) => path.join(CARDS, n + ".png");
 });
 
 // ================= 16 成果⑧：演示视频 =================
-s = slide(2, "成果⑧　现场演示：在本机真实运行电商运营助手", "本机录屏，自动配音与字幕；H&M 分析等待部分已快进", "video/电商运营助手_演示_2分钟.mp4（完整版：video/电商运营助手_完整演示.mp4）");
+s = slide(2, "成果⑧　现场演示：在本机真实运行电商运营助手", "本机录屏约 3 分钟，自动配音与字幕；H&M 分析等待部分已快进", "video/电商运营助手_演示_3分钟.mp4（完整版：video/电商运营助手_完整演示.mp4）");
 card(s, 0.6, 1.95, 8.6, 5.15, { bd: K.bd2 });
-s.addMedia({ type: "video", path: path.join(ROOT, "video", "电商运营助手_演示_2分钟.mp4"), x: 0.72, y: 2.07, w: 8.36, h: 8.36 * 900 / 1440,
+s.addMedia({ type: "video", path: path.join(ROOT, "video", "电商运营助手_演示_3分钟.mp4"), x: 0.6 + (8.6 - 4.91 * 1.6) / 2, y: 2.07, w: 4.91 * 1.6, h: 4.91,
   cover: "image/png;base64," + fs.readFileSync(path.join(A, "video_cover.png")).toString("base64") });
 card(s, 9.4, 1.95, 3.4, 5.15); cardHead(s, 9.4, 1.95, 3.4, "LuMonitorPlay", "演示内容");
-["原始订单表：取消单与缺失编号", "上传 → 自动识别字段", "看板：客群、挽回名单、查客户", "备货预警回看历史日期", "模型分析与 Excel 报表", "H&M 3,179 万行实测"].forEach((t, i) => {
+["原始订单表 → 自动识别字段", "看板版面：五行逐块介绍", "挽回名单、查客户、备货预警", "模型分析：选 K、ROC、季节规律", "用 Excel 打开报表，逐页查看", "H&M 数据来源与 3,179 万行实测"].forEach((t, i) => {
   const y = 2.6 + i * 0.72;
   s.addShape(p.shapes.OVAL, { x: 9.65, y: y + 0.05, w: 0.36, h: 0.36, fill: { color: i === 5 ? K.rose : K.acc }, line: { type: "none" } });
   T(s, String(i + 1), { x: 9.65, y: y + 0.05, w: 0.36, h: 0.36, fontSize: 10.5, bold: true, color: i === 5 ? "FFFFFF" : K.ink, align: "center", valign: "middle" });
   T(s, t, { x: 10.15, y, w: 2.5, h: 0.48, fontSize: 10.5, valign: "middle" });
 });
-note(s, "下面播放演示视频，大约一分半，全部是在本机真实运行录制的。（播放视频）");
+note(s, "下面播放演示视频，大约三分钟，全部是在本机真实运行录制的。（播放视频）");
 
 // ================= 17 成果⑨：外部验证与规模 =================
 s = slide(2, "成果⑨　三家没参与建模的店铺不改代码就能用；3,179 万行约 6 分钟跑完", "外部验证 AUC 0.735–0.836 · H&M 本机压力测试", "tool/tests/run_tests.py、scale_test.py；outputs/tables/hm_scale_test.json");
@@ -694,5 +692,5 @@ for (const sl of p.slides) for (const o of sl._slideObjects || []) if (o.text) f
 
 p.writeFile({ fileName: OUT }).then(() => {
   const zh = NOTES.join("").match(/[一-鿿]/g).length;
-  console.log(`已生成：${OUT}（${TOTAL} 页；讲稿约 ${zh} 个汉字，按每分钟 250 字约 ${(zh / 250).toFixed(1)} 分钟，另有视频约 1.5 分钟）`);
+  console.log(`已生成：${OUT}（${TOTAL} 页；讲稿约 ${zh} 个汉字，按每分钟 250 字约 ${(zh / 250).toFixed(1)} 分钟，另有视频约 3 分钟）`);
 });

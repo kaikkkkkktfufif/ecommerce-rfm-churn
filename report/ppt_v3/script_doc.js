@@ -9,10 +9,10 @@ const titles = ["封面", "我们的项目（GitHub）", "起点：开源半成�
   "成果①　客群", "成果②　平台差异", "成果③　流失预测", "成果④　时间规律", "成果⑤　预测与备货", "成果⑥　运营助手", "看板①　客服视角", "看板②　采购视角", "看板③　分群依据", "看板④　流失模型依据",
   "成果⑦　演示视频", "成果⑧　外部验证与规模", "AI 辅助", "反思", "致谢"];
 const F = "Microsoft YaHei";
-const secs = notes.map((t, i) => i === 19 ? 100 : Math.round((t.match(/[\u4e00-\u9fff]/g) || []).length / 250 * 60));
+const secs = notes.map((t, i) => i === 19 ? 182 : Math.round((t.match(/[\u4e00-\u9fff]/g) || []).length / 250 * 60));
 let acc = 0;
 const kids = [new Paragraph({ children: [new TextRun({ text: "答辩讲稿（约 12 分钟 · 学术汇报）", bold: true, size: 40, font: F })], spacing: { after: 200 } }),
-  new Paragraph({ children: [new TextRun({ text: "与《汇报PPT_第三版》每页备注一致。第 1–9 页（项目起点、探索过程、分工与统筹）由游泓柯讲，第 10–24 页（研究成果、不足与总结）由罗祺骞讲。每页标出建议用时和累计时间（按每分钟约 250 字）；第 20 页播放视频约 1.5 分钟。", size: 24, color: "666666", font: F })], spacing: { after: 300 } })];
+  new Paragraph({ children: [new TextRun({ text: "与《汇报PPT_第三版》每页备注一致。第 1–9 页（项目起点、探索过程、分工与统筹）由游泓柯讲，第 10–24 页（研究成果、不足与总结）由罗祺骞讲。每页标出建议用时和累计时间（按每分钟约 250 字）；第 20 页播放视频约 3 分钟。", size: 24, color: "666666", font: F })], spacing: { after: 300 } })];
 notes.forEach((t, i) => {
   acc += secs[i];
   const mm = `${Math.floor(acc / 60)}:${String(acc % 60).padStart(2, "0")}`;
