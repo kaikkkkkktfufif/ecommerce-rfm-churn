@@ -474,57 +474,76 @@ shot(s, "13_网页版第三版_HM看板.png", 6.8, 2.0, 6.0, `H&M：${fmtN(HM.cu
 });
 note(s, `验证方面，美国 CDNOW 和台湾大丰没有参与建模，不改代码就能跑，AUC 0.823 和 0.735。H&M 三千一百七十九万行、${Math.round(HM.customers / 1e4)} 万客户，本机约 6 分钟跑完，AUC ${HM.auc}。`);
 
-// ================= 18 AI 辅助 =================
-s = slide(3, "AI 辅助：Claude 作为编程助手帮我们完成了哪些事", "方向、判断与验收由团队负责；代码、实验与排查由 Claude 协助", "GitHub 提交记录；期末报告 8.6 节");
-[["LuSearch", "定位清洗问题", "找到“原订单没删”导致的异常峰值", K.acc],
- ["LuCircleCheck", "自动核对数字", "报告 71 个关键数字与代码输出逐一比对", K.acc],
- ["LuWrench", "做成通用工具", "字段自动识别、多格式兼容、自动测试", K.cy],
- ["LuDatabase", "检索公开数据", "找到 CDNOW、Ta Feng、H&M，识别出生成数据", K.cy],
- ["LuCpu", "千万级性能", "排查三处瓶颈，3,179 万行约 6 分钟", K.rose],
- ["LuMonitorPlay", "界面与录屏", "三版界面；本机录屏、配音、字幕剪辑", K.rose]].forEach(([icn, t, d, c], i) => {
-  const x = 0.6 + (i % 3) * 2.75, y = 2.0 + Math.floor(i / 3) * 2.05;
-  card(s, x, y, 2.6, 1.9, { top: c });
-  iconBox(s, x + 0.22, y + 0.25, icn, 0.42);
-  T(s, t, { x: x + 0.22, y: y + 0.8, w: 2.2, h: 0.36, fontSize: 13, bold: true });
-  T(s, d, { x: x + 0.22, y: y + 1.17, w: 2.2, h: 0.65, fontSize: 9.5, color: K.sub });
+// ================= 18 AI 辅助（图标为主、短句、留白） =================
+const big = (n, c) => path.join(A, `big_${n}_${c}.png`);
+s = slide(3, "AI 辅助：Claude 写代码，我们定方向、做验收", "Claude 作为编程助手参与全程", "GitHub 提交记录；期末报告 8.6 节");
+// 左：Claude 图标 + 两个对话气泡
+img(s, path.join(A, "halo.png"), 1.0, 2.35, 4.2, 4.2);
+s.addShape(p.shapes.OVAL, { x: 2.15, y: 3.5, w: 1.9, h: 1.9, fill: { color: K.card2 }, line: { color: K.bd2, width: 1 } });
+img(s, big("SiClaude", "D97757"), 2.6, 3.95, 1.0, 1.0);
+T(s, "Claude", { x: 2.15, y: 5.5, w: 1.9, h: 0.35, fontFace: MONO, fontSize: 13, color: K.fg, align: "center" });
+function bubble(x, y, w, icon, who, txt, col) {
+  s.addShape(p.shapes.ROUNDED_RECTANGLE, { x, y, w, h: 0.72, rectRadius: 0.36, fill: { color: K.card }, line: { color: col, width: 0.9 } });
+  img(s, icon, x + 0.18, y + 0.16, 0.4, 0.4);
+  T(s, [{ text: who + "　", options: { bold: true, color: col } }, { text: txt, options: { color: K.fg } }], { x: x + 0.7, y, w: w - 0.85, h: 0.72, fontSize: 12.5, valign: "middle" });
+}
+bubble(0.6, 2.2, 3.3, big("LuMessageSquareText", "A3E635"), "团队", "定方向 · 做判断", K.acc2);
+bubble(2.25, 6.05, 3.3, big("LuMessageSquareText", "6EE7B7"), "Claude", "写代码 · 跑实验", K.acc);
+// 右：六个图标格
+[["LuSearchCheck", "6EE7B7", "定位问题", "异常峰值溯源", K.acc],
+ ["LuListChecks", "6EE7B7", "核对数字", "71 个全部一致", K.acc],
+ ["LuWrench", "67E8F9", "通用工具", "换店不改代码", K.cy],
+ ["LuDatabase", "67E8F9", "检索数据", "3 家外部店铺", K.cy],
+ ["LuGauge", "FDA4AF", "千万级提速", "约 6 分钟跑完", K.rose],
+ ["LuMonitorPlay", "FDA4AF", "界面录屏", "三版界面迭代", K.rose]].forEach(([n, ic2, t, d, c], i) => {
+  const x = 6.15 + (i % 3) * 2.25, y = 2.15 + Math.floor(i / 3) * 1.95;
+  card(s, x, y, 2.05, 1.75, { edge: false });
+  s.addShape(p.shapes.RECTANGLE, { x: x + 0.75, y, w: 0.55, h: 0.04, fill: { color: c }, line: { type: "none" } });
+  img(s, big(n, ic2), x + 0.72, y + 0.28, 0.6, 0.6);
+  T(s, t, { x, y: y + 0.98, w: 2.05, h: 0.36, fontSize: 13.5, bold: true, align: "center" });
+  T(s, d, { x, y: y + 1.32, w: 2.05, h: 0.28, fontSize: 9.5, color: K.sub, align: "center" });
 });
-card(s, 8.95, 2.0, 3.85, 3.95, { glow: true }); cardHead(s, 8.95, 2.0, 3.85, "LuBot", "分工");
-T(s, [{ text: "团队", options: { bold: true, color: K.acc2, breakLine: true } }, { text: "定研究问题、解读老师意见、提需求、判断结果是否合理、最终验收", options: { breakLine: true } },
-  { text: " ", options: { fontSize: 6, breakLine: true } },
-  { text: "Claude", options: { bold: true, color: K.cy2, breakLine: true } }, { text: "写代码、跑实验、画图、排查问题、生成报告与 PPT" }],
-  { x: 9.17, y: 2.62, w: 3.45, h: 3.2, fontSize: 11, color: K.fg });
-takeaway(s, 0.6, 6.15, 12.2, 0.8, "AI 让我们在有限时间内做得更多，但每个结论都要由人核对。", "体会");
-note(s, "我们使用 Claude 作为编程助手。它帮我们定位清洗问题、自动核对报告数字、把代码做成通用工具、检索公开数据、解决千万级数据的性能问题，并完成界面和录屏。研究方向、判断和验收由我们负责。");
+img(s, big("LuShieldCheck", "A3E635"), 6.2, 6.17, 0.42, 0.42);
+T(s, [{ text: "AI 提速，", options: { color: K.fg } }, { text: "人来把关", options: { color: K.acc2, bold: true } }], { x: 6.75, y: 6.12, w: 5, h: 0.52, fontSize: 15, valign: "middle" });
+note(s, "我们用 Claude 作为编程助手：它写代码、跑实验，帮我们定位清洗问题、核对 71 个数字、做成通用工具、检索公开数据、解决千万级数据的速度问题，并完成界面和录屏。研究方向、判断和验收由我们负责。体会是：AI 提速，人来把关。");
 
-// ================= 19 不足与反思 =================
-s = slide(3, "不足与反思：主要受数据和时间条件限制，我们如实说明", "也是下一步要做的方向", "期末报告 9.2–9.3 节");
-[["LuDatabase", "数据旧，且以英国为主", "主数据 UCI 是 2009–2011 年的英国礼品批发店，客户多为批发商，结论要注明适用时间与市场。", "已用 2018–2020 年的 H&M 和三家外部店铺检验方法可迁移。", K.acc],
- ["LuLock", "拿不到中国大陆数据", "天池等平台需登录和学生认证，且没有金额字段；另一份“中国电商数据”经检验是程序生成。", "下一步：接入大陆电商平台的真实订单再验证。", K.rose],
- ["LuStore", "没有真实投放验证", "检验挽回名单是否有效，需要店铺配合：一半客户发券、一半不发，课题周期内做不到。", "已做好 A/B 检验工具；A/A 检验 p = 0.236，没有误报。", K.cy],
- ["LuCalendar", "时间与模型的局限", "只有两年数据，没有年度季节模型；流失 AUC 是离线测试，不等于真实效果。", "备货预警采用可回测的同比规则，并在看板中提示误差。", K.amber]].forEach(([icn, t, why, did, c], i) => {
-  const x = 0.6 + (i % 2) * 6.15, y = 2.0 + Math.floor(i / 2) * 2.5;
-  card(s, x, y, 6.0, 2.35, { top: c });
-  iconBox(s, x + 0.25, y + 0.25, icn, 0.46);
-  T(s, t, { x: x + 0.88, y: y + 0.25, w: 4.9, h: 0.46, fontSize: 15, bold: true, valign: "middle" });
-  T(s, [{ text: "原因　", options: { bold: true, color: K.sub } }, { text: why, options: { breakLine: true } },
-    { text: "做法　", options: { bold: true, color: c === K.acc ? K.acc2 : c === K.rose ? K.rose2 : c === K.cy ? K.cy2 : K.amber } }, { text: did }],
-    { x: x + 0.25, y: y + 0.88, w: 5.5, h: 1.4, fontSize: 12, paraSpaceAfter: 6 });
+// ================= 19 不足与反思（循环迭代图） =================
+s = slide(3, "反思：每一轮都是复盘 → 改进 → 验证 → 再出发", "下面四点是这一轮复盘留下的问题", "期末报告 9.2–9.3 节");
+img(s, path.join(A, "ring.png"), 1.25, 2.2, 4.5, 4.5);
+img(s, big("LuRefreshCw", "A3E635"), 3.05, 3.85, 0.9, 0.9);
+T(s, "持续迭代", { x: 2.5, y: 4.85, w: 2.0, h: 0.36, fontSize: 13, bold: true, color: K.acc2, align: "center" });
+[["复盘", 3.5, 2.45], ["改进", 5.5, 4.45], ["验证", 3.5, 6.45], ["再出发", 1.5, 4.45]].forEach(([t, cx, cy]) => {
+  const w = t.length > 2 ? 1.0 : 0.82;
+  s.addShape(p.shapes.ROUNDED_RECTANGLE, { x: cx - w / 2, y: cy - 0.19, w, h: 0.38, rectRadius: 0.19, fill: { color: K.card2 }, line: { color: K.bd2, width: 0.75 } });
+  T(s, t, { x: cx - w / 2, y: cy - 0.19, w, h: 0.38, fontSize: 11, color: K.fg, align: "center", valign: "middle" });
 });
-note(s, "最后是不足。第一，主数据是 2009 到 2011 年的英国数据，比较旧，客户多是批发商。第二，中国大陆的数据拿不到：天池要登录和学生认证，而且没有金额字段。第三，没有真实投放验证，需要店铺配合发券对比。第四，只有两年数据，没有年度季节模型。这些是我们下一步的方向。");
+[["LuHistory", "6EE7B7", "数据偏旧", "UCI 是 2009–2011 年英国批发数据", K.acc],
+ ["LuMapPinOff", "FDA4AF", "缺大陆数据", "天池需登录认证，且没有金额", K.rose],
+ ["LuMegaphone", "67E8F9", "未真实投放", "挽回效果待店铺 A/B 验证", K.cy],
+ ["LuHourglass", "FBBF24", "时间跨度短", "仅两年数据，AUC 为离线结果", K.amber]].forEach(([n, ic2, t, d, c], i) => {
+  const y = 2.2 + i * 1.05;
+  s.addShape(p.shapes.OVAL, { x: 6.9, y, w: 0.78, h: 0.78, fill: { color: K.card2 }, line: { color: c, width: 1 } });
+  img(s, big(n, ic2), 7.07, y + 0.17, 0.44, 0.44);
+  T(s, t, { x: 7.95, y: y + 0.02, w: 4.6, h: 0.4, fontSize: 15.5, bold: true });
+  T(s, d, { x: 7.95, y: y + 0.42, w: 4.8, h: 0.32, fontSize: 11, color: K.sub });
+  if (i < 3) s.addShape(p.shapes.LINE, { x: 7.95, y: y + 0.92, w: 4.8, h: 0, line: { color: K.bd, width: 0.6 } });
+});
+img(s, big("LuRepeat", "A3E635"), 6.98, 6.47, 0.4, 0.4);
+T(s, [{ text: "下一步　", options: { bold: true, color: K.acc2 } }, { text: "接入大陆真实订单，与店铺做 A/B 投放", options: { color: K.fg } }], { x: 7.6, y: 6.42, w: 5.2, h: 0.5, fontSize: 12.5, valign: "middle" });
+note(s, "最后是反思。我们每一轮都是复盘、改进、验证、再出发。这一轮留下四个问题：主数据是 2009 到 2011 年的英国批发数据，比较旧；中国大陆数据拿不到，天池要登录和学生认证，而且没有金额；挽回名单还没在真实店铺做 A/B 投放；只有两年数据，AUC 是离线结果。下一步是接入大陆真实订单，并和店铺合作做投放验证。");
 
-// ================= 20 致谢 =================
+// ================= 20 致谢（极简） =================
 s = p.addSlide({ masterName: "BG" }); s.background = { path: path.join(A, "bg_cover.png") }; pageNo += 1;
-T(s, "感谢聆听", { x: 0.8, y: 2.2, w: 6, h: 1.0, fontSize: 44, bold: true });
-T(s, "请各位老师和同学批评指正", { x: 0.8, y: 3.25, w: 6, h: 0.5, fontSize: 18, color: K.sub });
+T(s, [{ text: "> ", options: { color: K.acc2 } }, { text: "ecommerce-rfm-churn", options: { color: K.acc } }, { text: "_", options: { color: K.acc2 } }],
+  { x: 0.9, y: 2.25, w: 5, h: 0.35, fontFace: MONO, fontSize: 13 });
+s.addShape(p.shapes.RECTANGLE, { x: 0.9, y: 2.85, w: 0.7, h: 0.05, fill: { color: K.acc2 }, line: { type: "none" } });
+T(s, "感谢聆听", { x: 0.86, y: 3.0, w: 7, h: 1.2, fontSize: 56, bold: true });
+T(s, "请各位老师和同学批评指正", { x: 0.9, y: 4.25, w: 7, h: 0.45, fontSize: 17, color: K.sub });
 ["罗祺骞", "游泓柯"].forEach((t, i) => {
-  s.addShape(p.shapes.ROUNDED_RECTANGLE, { x: 0.8 + i * 1.5, y: 4.2, w: 1.35, h: 0.48, rectRadius: 0.24, fill: { color: K.card }, line: { color: K.bd2, width: 0.75 } });
-  T(s, t, { x: 0.8 + i * 1.5, y: 4.2, w: 1.35, h: 0.48, fontSize: 12, align: "center", valign: "middle" });
+  s.addShape(p.shapes.ROUNDED_RECTANGLE, { x: 0.9 + i * 1.55, y: 5.2, w: 1.4, h: 0.48, rectRadius: 0.24, fill: { color: K.card }, line: { color: K.bd2, width: 0.75 } });
+  T(s, t, { x: 0.9 + i * 1.55, y: 5.2, w: 1.4, h: 0.48, fontSize: 12.5, align: "center", valign: "middle" });
 });
-card(s, 7.6, 2.0, 4.6, 3.9, { glow: true });
-s.addShape(p.shapes.ROUNDED_RECTANGLE, { x: 8.75, y: 2.35, w: 2.3, h: 2.3, rectRadius: 0.12, fill: { color: "FFFFFF" }, line: { type: "none" } });
-img(s, fig("12_GitHub二维码.png"), 8.85, 2.45, 2.1, 2.1);
-T(s, "扫码查看项目", { x: 7.6, y: 4.85, w: 4.6, h: 0.35, fontSize: 13, bold: true, align: "center" });
-T(s, "代码 · 报告 · 运营助手 · 演示视频", { x: 7.6, y: 5.2, w: 4.6, h: 0.3, fontSize: 10.5, color: K.sub, align: "center" });
+T(s, "数据科学导论 · 期末课题答辩", { x: 0.9, y: 6.55, w: 6, h: 0.3, fontSize: 10.5, color: K.dim });
 note(s, "以上是我们的汇报，谢谢各位老师和同学，请批评指正。");
 
 // 页码总数回填

@@ -101,3 +101,38 @@ ax.set_yticks([]); ax.set_xticks(xi); ax.set_xticklabels(m, fontproperties=fp, c
 ax.tick_params(length=0)
 for yv in (500, 800, 1100): ax.axhline(yv, color="#1F3A2B", lw=0.6, zorder=0)
 fig.savefig(f"{O}/area.png", transparent=True); print("ok")
+# 循环迭代环：四段渐变弧 + 箭头 + 柔光（反思页用）
+def make_ring(path):
+    import math
+    S = 1200; c = S / 2; R = 430; wdt = 26
+    base = Image.new("RGBA", (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(base)
+    cols = [(52, 211, 153), (103, 232, 249), (163, 230, 53), (52, 211, 153)]
+    for k in range(4):
+        a0 = -90 + k * 90 + 9; a1 = -90 + (k + 1) * 90 - 9
+        n = 60
+        for i in range(n):
+            t = i / n; ang0 = a0 + (a1 - a0) * t; ang1 = a0 + (a1 - a0) * (i + 1) / n
+            c0 = cols[k]; c1 = cols[(k + 1) % 4]
+            col = tuple(int(c0[j] * (1 - t) + c1[j] * t) for j in range(3)) + (255,)
+            d.arc([c - R, c - R, c + R, c + R], ang0, ang1 + 0.6, fill=col, width=wdt)
+        # 箭头
+        a = math.radians(a1); px, py = c + R * math.cos(a), c + R * math.sin(a)
+        tx, ty = -math.sin(a), math.cos(a)  # 切线方向（顺时针）
+        nx, ny = math.cos(a), math.sin(a)
+        L = 58; Wd = 40
+        tip = (px + tx * L * 0.9, py + ty * L * 0.9)
+        p1 = (px + nx * Wd, py + ny * Wd); p2 = (px - nx * Wd, py - ny * Wd)
+        d.polygon([tip, p1, p2], fill=cols[(k + 1) % 4] + (255,))
+    glow = base.filter(ImageFilter.GaussianBlur(28))
+    ga = np.array(glow).astype(float); ga[..., 3] *= 0.9
+    out = Image.alpha_composite(rgba(ga), base)
+    # 内圈细虚线
+    d2 = ImageDraw.Draw(out); r2 = R - 90
+    for i in range(0, 360, 6): d2.arc([c - r2, c - r2, c + r2, c + r2], i, i + 2, fill=(40, 80, 62, 255), width=3)
+    out.save(path)
+make_ring(f"{O}/ring.png")
+# 圆形柔光（AI 页 Claude 图标背后）
+s = 600; y, x = np.mgrid[0:s, 0:s].astype(float); d = np.hypot(x-s/2, y-s/2)
+a = np.zeros((s, s, 4)); a[..., 0] = 40; a[..., 1] = 200; a[..., 2] = 140
+a[..., 3] = np.exp(-(d/150)**2) * 150
+rgba(a).save(f"{O}/halo.png")
